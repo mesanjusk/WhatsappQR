@@ -191,8 +191,11 @@ export function imageUrlKind(url: string): "media" | "cloudinary" | "web" | "fil
   return "other";
 }
 
-/** Photo file names are matched without regard to case or surrounding spaces. */
-export const photoKey = (name: string) => name.trim().toLowerCase();
+/**
+ * Photo file names are matched without regard to case, surrounding spaces or the extension, so "Paneer-Tikka.png"
+ * matches "paneer-tikka.jpg" in the sheet (AI tools and phones often save a different format than planned).
+ */
+export const photoKey = (name: string) => name.trim().toLowerCase().replace(/\.(jpe?g|png|webp)$/, "");
 
 export const itemKey = (category: string, subcategory: string, name: string) =>
   [category, subcategory, name].map((s) => s.trim().toLowerCase().replace(/\s+/g, " ")).join("\u0001");

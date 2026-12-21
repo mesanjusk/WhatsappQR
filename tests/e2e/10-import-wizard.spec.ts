@@ -116,3 +116,32 @@ test("import with dish photos: photo files chosen with the menu file are saved t
   const { imports } = await json<{ imports: { id: string }[] }>(await api.get("/api/dashboard/import/history"));
   await json(await api.post(`/api/dashboard/import/history/${imports[0].id}/undo`));
 });
+
+test("import with a zip of photos: names match without the extension", async ({ page }) => {
+  const sharp = (await import("sharp")).default;
+  const { zipSync } = await import("fflate");
+  const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#27ae60" } }).png().toBuffer();
+  const csv = ["Category,Item Name,Price,Food Type,Image URL", "Zip Snacks,Zip Dhokla,40,Veg,dhokla.jpg", "Zip Snacks,Zip Vada,30,Veg,vada.jpg"].join("\n");
+  const zip = Buffer.from(zipSync({ "AI photos/Dhokla.png": new Uint8Array(png), "AI photos/vada.png": new Uint8Array(png), "AI photos/notes.txt": new Uint8Array([1]) }));
+  await uiLogin(page, OWNER_B.phone, OWNER_B.password);
+  await page.goto("/dashboard/manage");
+  await page.getByRole("button", { name: "Import Menu" }).click();
+  const wizard = page.getByTestId("import-wizard");
+  await wizard.getByTestId("import-file").setInputFiles([
+    { name: "zip.csv", mimeType: "text/csv", buffer: Buffer.from(csv) },
+    { name: "photos.zip", mimeType: "application/zip", buffer: zip },
+  ]);
+  await wizard.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(wizard.getByTestId("import-photos")).toContainText("2 of 2 photo file(s) chosen");
+  await wizard.getByRole("button", { name: "Continue" }).click();
+  await wizard.getByTestId("import-confirm").click();
+  await expect(page.getByTestId("import-result")).toContainText("2 added");
+  await expect(page.getByTestId("result-photos")).toContainText("2 of 2 photos added");
+
+  const api = await apiAs(OWNER_B.phone, OWNER_B.password);
+  const { items } = await json<{ items: { name: string; image: { url: string } | null }[] }>(await api.get("/api/dashboard/items"));
+  for (const n of ["Zip Dhokla", "Zip Vada"]) expect(items.find((i) => i.name === n)!.image?.url).toMatch(/^\/api\/media\/[a-f\d]{24}$/);
+
+  const { imports } = await json<{ imports: { id: string }[] }>(await api.get("/api/dashboard/import/history"));
+  await json(await api.post(`/api/dashboard/import/history/${imports[0].id}/undo`));
+});

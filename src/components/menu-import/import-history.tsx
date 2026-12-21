@@ -8,7 +8,7 @@ import { useIsMobile } from "@/lib/use-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, Skeleton, Table, Td, Th } from "@/components/ui/misc";
-import { addPhotos, checkPhotos, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
+import { addPhotos, checkPhotos, expandZips, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
 
 export interface ImportRecord {
   id: string; fileName: string; mode: string; modeLabel: string; status: "running" | "completed" | "failed" | "undone"; createdAt: string; finishedAt?: string | null;
@@ -40,7 +40,13 @@ export function ImportHistory({ importBase, refreshKey, onChanged, canImport = f
     load();
   }, [load, refreshKey]);
 
-  const finishPhotos = async (d: ImportRecord, files: File[] = []) => {
+  const finishPhotos = async (d: ImportRecord, chosen: File[] = []) => {
+    let files: File[];
+    try {
+      files = await expandZips(chosen);
+    } catch (e) {
+      return toast.error((e as Error).message);
+    }
     const problem = checkPhotos(files);
     if (problem) return toast.error(problem);
     setPhotoRun({ id: d.id, s: d.photos! });
@@ -90,7 +96,7 @@ export function ImportHistory({ importBase, refreshKey, onChanged, canImport = f
             } else finishPhotos(d);
           }}
         >
-          <ImageIcon /> {d.photos!.files.length ? "Add photo files" : "Finish photos"}
+          <ImageIcon /> {d.photos!.files.length ? "Add photos or zip" : "Finish photos"}
         </Button>
       )}
       {d.issues > 0 && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`${importBase}/history/${d.id}/errors`}><Download /> Report</a>}

@@ -108,12 +108,14 @@ and **Export Menu** (Excel, CSV or JSON). The super admin has the same tools on 
   - an **https link** to a photo (Google Drive and Dropbox share links work when shared with "Anyone with the link"). After the
     import, the server downloads it (https only, public addresses only – checked again on every redirect, 15 s timeout, 5 MB
     limit), re-encodes it and stores it like a normal upload;
-  - a **photo file name** such as `aloo-poha.jpg`: choose those JPG/PNG/WebP files together with the menu file (or later in
-    step 3). Large phone photos are scaled down in the browser before upload;
+  - a **photo file name** such as `aloo-poha.jpg`: choose those JPG/PNG/WebP files, or one `.zip` of them, together with the
+    menu file (or later in step 3). Names match without regard to case or extension (`aloo-poha.png` fits `aloo-poha.jpg`).
+    Zips are opened in the browser (folders inside are ignored; at most 1 GB per zip, 25 MB per photo). Large photos are
+    scaled down in the browser before upload;
   - a photo already stored by SK QR Menu (as in an export), which is linked as it is.
 
   Photos are saved right after the dishes, with a progress bar. Photos that can't be saved are listed in the import report, and
-  Import history has **Finish photos** / **Add photo files** to complete them later. Undo also puts back a dish's previous photo.
+  Import history has **Finish photos** / **Add photos or zip** to complete them later. Undo also puts back a dish's previous photo.
 
 API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restaurants/{id}/import/…`): `POST parse`, `POST preview`,
 `POST commit`, `GET progress?key=`, `GET template?format=`, `GET history`, `GET history/{importId}`, `GET history/{importId}/errors`,

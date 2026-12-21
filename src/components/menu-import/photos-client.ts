@@ -1,15 +1,63 @@
 "use client";
 
+import { unzip, type UnzipFileInfo } from "fflate";
 import { api } from "@/lib/client-api";
 import { PHOTO_FILE_RE, photoKey } from "@/lib/menu-import/fields";
 
 export interface PhotoSummary { total: number; done: number; failed: number; links: number; files: string[] }
 
-export const PHOTO_ACCEPT = ".jpg,.jpeg,.png,.webp";
+export const PHOTO_ACCEPT = ".jpg,.jpeg,.png,.webp,.zip";
 const MAX_PHOTO_INPUT = 25 * 1024 * 1024;
 const MAX_PHOTOS = 2000;
 
 export const isPhotoFile = (f: File) => PHOTO_FILE_RE.test(f.name);
+export const isZipFile = (f: File) => /\.zip$/i.test(f.name);
+
+const MAX_ZIP = 1024 * 1024 * 1024;
+const MAX_ZIP_TOTAL = 1536 * 1024 * 1024;
+const PHOTO_TYPES: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/**
+ * Opens zip files of photos in the browser and returns the photos inside as files (folders inside the zip are
+ * ignored, only the file name counts). Other files are returned unchanged. Throws a readable message for a zip
+ * that is too large, damaged, or holds no photos.
+ */
+export async function expandZips(files: File[]): Promise<File[]> {
+  const out: File[] = [];
+  for (const f of files) {
+    if (!isZipFile(f)) {
+      out.push(f);
+      continue;
+    }
+    if (f.size > MAX_ZIP) throw new Error(`${f.name} is larger than 1 GB. Split the photos into smaller zip files.`);
+    let total = 0;
+    let tooBig = "";
+    const keep = (info: UnzipFileInfo) => {
+      const base = info.name.split("/").pop() ?? "";
+      if (info.name.startsWith("__MACOSX/") || base.startsWith(".") || !PHOTO_FILE_RE.test(base)) return false;
+      if (info.originalSize > MAX_PHOTO_INPUT) {
+        tooBig ||= `${base} (inside ${f.name}) is larger than 25 MB.`;
+        return false;
+      }
+      total += info.originalSize;
+      return total <= MAX_ZIP_TOTAL;
+    };
+    const data = new Uint8Array(await f.arrayBuffer());
+    const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
+      unzip(data, { filter: keep }, (err, res) => (err ? reject(new Error(`${f.name} could not be opened. Make sure it is a .zip file.`)) : resolve(res)));
+    });
+    if (tooBig) throw new Error(tooBig);
+    if (total > MAX_ZIP_TOTAL) throw new Error(`The photos in ${f.name} are larger than 1.5 GB in total. Split them into smaller zip files.`);
+    const names = Object.keys(entries);
+    if (!names.length) throw new Error(`${f.name} has no JPG, PNG or WebP photos inside.`);
+    for (const name of names) {
+      const base = name.split("/").pop()!;
+      const type = PHOTO_TYPES[base.split(".").pop()!.toLowerCase()];
+      out.push(new File([entries[name] as BlobPart], base, { type }));
+    }
+  }
+  return out;
+}
 
 /** Checks chosen photo files; returns a message for the first problem, or null. */
 export function checkPhotos(files: File[]): string | null {

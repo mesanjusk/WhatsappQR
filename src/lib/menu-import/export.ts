@@ -128,7 +128,7 @@ export async function buildMenuWorkbook(data: { items: Record<FieldKey, string |
     ["Food Type", "Veg, Non-Veg or Egg. If left empty you will be asked to confirm Veg before importing."],
     ["Variants (sizes, Half/Full)", "One row per variant with the same Category, Subcategory and Item Name, and a Variant Name and Variant Price, e.g. Veg Club Sandwich – Toasted 170 and Grilled 170."],
     ["Same dish, two categories", "Allowed: a dish is identified by Category + Subcategory + Item Name, so it can have a different price in each category."],
-    ["Image URL", "Optional dish photo. Either an https:// link to a photo (Google Drive share links work; the photo must be shared with 'Anyone with the link'), or a photo file name such as aloo-poha.jpg – then choose those photo files together with this file when importing. JPG, PNG or WebP. Links from an export are kept as they are."],
+    ["Image URL", "Optional dish photo. Either an https:// link to a photo (Google Drive share links work; the photo must be shared with 'Anyone with the link'), or a photo file name such as aloo-poha.jpg – then choose those photo files (or one .zip of them) together with this file when importing; aloo-poha.png also matches aloo-poha.jpg. JPG, PNG or WebP. Links from an export are kept as they are."],
     ["Dietary Tags / Allergens", "Separate several values with commas, e.g. Jain, Gluten-free."],
     ["Spice Level", "0 (none) to 3 (hot), or None / Mild / Medium / Hot."],
     ["Yes / No columns", "Bestseller, Chef Special, Today's Special, Available and Active: Yes or No. Empty means No for flags and Yes for Available and Active."],

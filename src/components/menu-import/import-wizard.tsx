@@ -17,7 +17,7 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, StatCard, Table, Td, Th } from "@/components/ui/misc";
 import { ACCEPT, checkFiles, download, newKey, packFile } from "./upload";
-import { addPhotos, checkPhotos, isPhotoFile, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
+import { addPhotos, checkPhotos, expandZips, isPhotoFile, isZipFile, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
 import { photoKey } from "@/lib/menu-import/fields";
 
 type Mode = "add" | "update" | "upsert" | "replace";
@@ -113,7 +113,13 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
   const checkSeq = React.useRef(0);
   const [photoFiles, setPhotoFiles] = React.useState<Map<string, File>>(new Map());
   const [photoProgress, setPhotoProgress] = React.useState<PhotoSummary | null>(null);
-  const choosePhotos = (list: File[]) => {
+  const choosePhotos = async (chosen: File[]) => {
+    let list: File[];
+    try {
+      list = await expandZips(chosen);
+    } catch (e) {
+      return toast.error((e as Error).message);
+    }
     const problem = checkPhotos(list);
     if (problem) return toast.error(problem);
     setPhotoFiles((m) => addPhotos(m, list));
@@ -122,11 +128,16 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
 
   // ---------- step 1: upload ----------
   const upload = async (all: File[]) => {
-    const photos = all.filter(isPhotoFile);
-    const list = all.filter((f) => !isPhotoFile(f));
+    let photos: File[];
+    try {
+      photos = await expandZips(all.filter((f) => isPhotoFile(f) || isZipFile(f)));
+    } catch (e) {
+      return toast.error((e as Error).message);
+    }
+    const list = all.filter((f) => !isPhotoFile(f) && !isZipFile(f));
     const photoProblem = checkPhotos(photos);
     if (photoProblem) return toast.error(photoProblem);
-    if (!list.length && photos.length) return toast.error("Choose your menu file (Excel, CSV or JSON) together with the photos.");
+    if (!list.length && photos.length) return toast.error("Choose your menu file (Excel, CSV or JSON) together with the photos or photo zip.");
     const problem = checkFiles(list);
     if (problem) return toast.error(problem);
     if (photos.length) setPhotoFiles((m) => addPhotos(m, photos));
@@ -472,7 +483,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
                 )}
                 {preview.photos.files.length > 0 && (
                   <>
-                    <Button variant="outline" size="sm" onClick={() => photoRef.current?.click()}><ImageIcon /> Add photo files</Button>
+                    <Button variant="outline" size="sm" onClick={() => photoRef.current?.click()}><ImageIcon /> Add photos or zip</Button>
                     <input ref={photoRef} type="file" accept={PHOTO_ACCEPT} multiple className="hidden" data-testid="import-photo-files" onChange={(e) => { choosePhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
                   </>
                 )}
