@@ -22,6 +22,8 @@ process.env.MONGODB_DB = DB;
 process.env.AUTH_SECRET = "unit-test-secret-value-that-is-long-enough-0123";
 
 const engine = await import("@/lib/menu-import/engine");
+const photosMod = await import("@/lib/menu-import/photos");
+const sharp = (await import("sharp")).default;
 const { cols } = await import("@/lib/db");
 
 const LIMITS = { maxCategories: 100, maxItems: 1000, maxStaff: 10, maxTables: 100, brandedQr: true, multilingual: true, analytics: true, importExport: true };
@@ -169,6 +171,55 @@ describe.skipIf(!up)("menu import engine (MongoDB)", () => {
     expect(u.removed).toBe(401); // 400 dishes + the category
     expect(await items(b)).toHaveLength(0);
     expect((await items(a)).map((i) => i.name)).toEqual(["Alpha Soup"]);
+  });
+
+  it("saves photo files and link photos after the import, and undo puts the old photo back", async () => {
+    const t = tenant("Photos");
+    await run(t, [row(2, "Dal", "Dal Tadka", "210")]);
+    const c = await cols();
+    const old = { url: "/api/media/0123456789abcdef01234567", provider: "mongo" as const };
+    await c.menuItems.updateOne({ restaurantId: t.restaurantId, name: "Dal Tadka" }, { $set: { image: old } });
+
+    const rows = [
+      row(2, "Dal", "Dal Tadka", "220", { imageUrl: "dal.jpg" }),
+      row(3, "Paneer", "Paneer Tikka", "290", { imageUrl: "https://127.0.0.1/paneer.jpg" }),
+      row(4, "Bread", "Tandoori Roti", "35", { imageUrl: "Roti.PNG" }),
+      row(5, "Bread", "Butter Roti", "45", { imageUrl: "dal.jpg" }),
+    ];
+    const plan = await engine.planImport(t, engine.importInputSchema.parse({ rows, mode: "upsert" }));
+    expect(plan.photos).toEqual({ links: 1, files: ["dal.jpg", "Roti.PNG"] });
+    const res = await run(t, rows, "upsert");
+    expect(res.photos).toMatchObject({ total: 4, done: 0, links: 1, files: ["dal.jpg", "Roti.PNG"] });
+    // The old photo stays until the new one is saved.
+    expect((await items(t)).find((i) => i.name === "Dal Tadka")!.image).toEqual(old);
+
+    const id = new ObjectId(res.importId);
+    const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#e0a030" } }).png().toBuffer();
+    const afterFile = await photosMod.attachFilePhoto(t, id, "DAL.JPG", png);
+    expect(afterFile).toMatchObject({ done: 2, files: ["Roti.PNG"] });
+    await expect(photosMod.attachFilePhoto(t, id, "unknown.jpg", png)).rejects.toThrow(/No dish/);
+    await expect(photosMod.attachFilePhoto(t, id, "Roti.PNG", Buffer.from("not an image at all"))).rejects.toThrow(/JPG, PNG or WebP/);
+    const skipped = await photosMod.skipMissingFiles(t, id, ["Roti.PNG"]);
+    expect(skipped.files).toEqual([]);
+    const linked = await photosMod.processLinkPhotos(t, id);
+    expect(linked).toMatchObject({ total: 4, done: 2, failed: 2, links: 0 });
+    const doc = await c.menuImports.findOne({ _id: id });
+    expect(doc!.photos!.find((x) => x.source === "url")!.error).toMatch(/private/);
+
+    const now = await items(t);
+    const dal = now.find((i) => i.name === "Dal Tadka")!;
+    expect(dal.image?.url).toMatch(/^\/api\/media\/[a-f\d]{24}$/);
+    expect(now.find((i) => i.name === "Butter Roti")!.image?.url).toBe(dal.image?.url);
+    expect(now.find((i) => i.name === "Tandoori Roti")!.image).toBeNull();
+    // Other restaurants cannot touch this import's photos.
+    await expect(photosMod.attachFilePhoto(tenant("Intruder"), id, "dal.jpg", png)).rejects.toThrow(/not found/);
+
+    const u = await engine.undoImport(t, id, "Owner");
+    expect(u.restored).toBe(1);
+    const back = await items(t);
+    expect(back.map((i) => i.name)).toEqual(["Dal Tadka"]);
+    expect(back[0].image).toEqual(old);
+    await expect(photosMod.processLinkPhotos(t, id)).rejects.toThrow(/undone/);
   });
 
   it("keeps plan limits", async () => {

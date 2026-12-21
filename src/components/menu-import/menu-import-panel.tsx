@@ -81,7 +81,7 @@ export function MenuImportPanel({ importBase, exportHref, restaurantName, canImp
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><History className="size-4" /> Import history</CardTitle></CardHeader>
-        <CardContent><ImportHistory importBase={importBase} refreshKey={refresh} onChanged={() => setRefresh((n) => n + 1)} /></CardContent>
+        <CardContent><ImportHistory importBase={importBase} refreshKey={refresh} canImport={canImport} onChanged={() => setRefresh((n) => n + 1)} /></CardContent>
       </Card>
     </div>
   );

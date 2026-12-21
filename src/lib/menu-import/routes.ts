@@ -14,6 +14,14 @@ import { autoMap, MAX_IMPORT_FILE_BYTES, MAX_IMPORT_FILES } from "./fields";
 import { commitImport, commitSchema, getImport, importInputSchema, listImports, planImport, publicImport, undoImport } from "./engine";
 import { buildMenuWorkbook, loadMenu, menuCsv, menuRows, menuToJson, menuWorkbookData, SAMPLE, sampleJson } from "./export";
 import { decodeUpload, parseImport } from "./parse";
+import { attachFilePhoto, processLinkPhotos, skipMissingFiles } from "./photos";
+import { MAX_UPLOAD_BYTES } from "../storage";
+import { z } from "zod";
+
+const photoAction = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("links") }),
+  z.object({ action: z.literal("skip"), names: z.array(z.string().max(200)).max(5000) }),
+]);
 
 export type Need = "read" | "import" | "owner";
 type Ctx = { params: Promise<Record<string, string>> };
@@ -74,6 +82,7 @@ export function importRoutes(resolve: Resolve) {
         newCategories: plan.newCategories,
         newSubcategories: plan.newSubcategories,
         limitError: plan.limitError,
+        photos: plan.photos,
       };
     }),
 
@@ -111,8 +120,39 @@ export function importRoutes(resolve: Resolve) {
     errors: route<Ctx>(async (_req, ctx) => {
       const t = await resolve(ctx, "read");
       const d = await getImport(t, await importIdOf(ctx));
-      const rows = [["Row", "Category", "Item Name", "Result", "Message"], ...d.issues.map((i) => [i.row, i.category, i.name, i.status, i.message])];
+      const rows: (string | number)[][] = [["Row", "Category", "Item Name", "Result", "Message"], ...d.issues.map((i) => [i.row, i.category, i.name, i.status, i.message])];
+      const failedPhotos = (d.photos ?? []).filter((p) => p.status === "failed");
+      if (failedPhotos.length) {
+        const { menuItems } = await cols();
+        const names = new Map((await menuItems.find({ _id: { $in: failedPhotos.map((p) => p.itemId) } }, { projection: { name: 1 } }).toArray()).map((x) => [x._id.toHexString(), x.name]));
+        for (const p of failedPhotos) rows.push(["", "", names.get(p.itemId.toHexString()) ?? "", "photo not saved", `${p.ref}: ${p.error ?? "failed"}`]);
+      }
       return file(toCsv(rows), "text/csv; charset=utf-8", `import-report-${d.createdAt.toISOString().slice(0, 10)}.csv`);
+    }),
+
+    /**
+     * Saves the import's dish photos: a multipart upload (fields "name" and "file") for a photo file named in the
+     * import, {action: "links"} to download the next few linked photos, or {action: "skip", names} for files not chosen.
+     */
+    photos: route<Ctx>(async (req, ctx) => {
+      const t = await resolve(ctx, "import");
+      const id = await importIdOf(ctx);
+      await rateLimit(`import-photos:${t.user._id.toHexString()}`, 2000, 3600);
+      if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+        const len = Number(req.headers.get("content-length") || 0);
+        if (len > MAX_UPLOAD_BYTES + 64 * 1024) throw new HttpError(413, "Each photo must be 5 MB or smaller");
+        const form = await req.formData().catch(() => null);
+        const f = form?.get("file");
+        const name = String(form?.get("name") ?? "");
+        if (!(f instanceof File) || !name) throw new HttpError(400, "Choose a photo");
+        const res = await attachFilePhoto(t, id, name, Buffer.from(await f.arrayBuffer()));
+        await revalidateMenu(t.restaurantId);
+        return res;
+      }
+      const a = await body(req, photoAction);
+      const res = a.action === "links" ? await processLinkPhotos(t, id) : await skipMissingFiles(t, id, a.names);
+      await revalidateMenu(t.restaurantId);
+      return res;
     }),
 
     undo: route<Ctx>(async (_req, ctx) => {

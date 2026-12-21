@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { Download, History, RotateCcw, ShieldCheck } from "lucide-react";
+import { Download, History, ImageIcon, RotateCcw, ShieldCheck } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { useIsMobile } from "@/lib/use-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, Skeleton, Table, Td, Th } from "@/components/ui/misc";
+import { addPhotos, checkPhotos, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
 
 export interface ImportRecord {
   id: string; fileName: string; mode: string; modeLabel: string; status: "running" | "completed" | "failed" | "undone"; createdAt: string; finishedAt?: string | null;
@@ -15,17 +16,21 @@ export interface ImportRecord {
   totals: { rows: number; items: number; created: number; updated: number; skipped: number; failed: number; deleted: number; categoriesCreated: number; subcategoriesCreated: number };
   issues: number; error: string | null; hasBackup: boolean; undoneAt: string | null; undoneByName: string | null;
   undoResult: { removed: number; restored: number; kept: number } | null; canUndo: boolean;
+  photos?: PhotoSummary;
 }
 
 const tone = { running: "info", completed: "success", failed: "danger", undone: "default" } as const;
 const label = { running: "Running", completed: "Completed", failed: "Failed", undone: "Undone" } as const;
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-export function ImportHistory({ importBase, refreshKey, onChanged }: { importBase: string; refreshKey: number; onChanged?: () => void }) {
+export function ImportHistory({ importBase, refreshKey, onChanged, canImport = false }: { importBase: string; refreshKey: number; onChanged?: () => void; canImport?: boolean }) {
   const mobile = useIsMobile();
   const [data, setData] = React.useState<{ restaurant: string; canUndo: boolean; imports: ImportRecord[] } | null>(null);
   const [undo, setUndo] = React.useState<ImportRecord | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [photoRun, setPhotoRun] = React.useState<{ id: string; s: PhotoSummary } | null>(null);
+  const photoInput = React.useRef<HTMLInputElement>(null);
+  const photoTarget = React.useRef<ImportRecord | null>(null);
 
   const load = React.useCallback(
     () => api<{ restaurant: string; canUndo: boolean; imports: ImportRecord[] }>(`${importBase}/history`).then(setData, (e: Error) => { toast.error(e.message); }),
@@ -35,6 +40,21 @@ export function ImportHistory({ importBase, refreshKey, onChanged }: { importBas
     load();
   }, [load, refreshKey]);
 
+  const finishPhotos = async (d: ImportRecord, files: File[] = []) => {
+    const problem = checkPhotos(files);
+    if (problem) return toast.error(problem);
+    setPhotoRun({ id: d.id, s: d.photos! });
+    try {
+      const s = await runPhotos(`${importBase}/history/${d.id}`, d.photos!, addPhotos(new Map(), files), (x) => setPhotoRun({ id: d.id, s: x }));
+      toast.success(`${s.done} of ${s.total} photos saved${s.failed ? `, ${s.failed} could not be saved` : ""}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setPhotoRun(null);
+      await load();
+      onChanged?.();
+    }
+  };
   const doUndo = async () => {
     if (!undo) return;
     setBusy(true);
@@ -54,8 +74,25 @@ export function ImportHistory({ importBase, refreshKey, onChanged }: { importBas
   if (!data) return <div className="space-y-2"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>;
   if (!data.imports.length) return <EmptyState icon={<History />} title="No imports yet" description="Imports you run will be listed here, with reports and Undo." />;
 
+  const photosOpen = (d: ImportRecord) => !!d.photos && d.status === "completed" && (d.photos.links > 0 || d.photos.files.length > 0);
   const actions = (d: ImportRecord) => (
     <div className="flex flex-wrap gap-1.5">
+      {canImport && photosOpen(d) && (
+        <Button
+          variant="outline"
+          size="sm"
+          loading={photoRun?.id === d.id}
+          disabled={!!photoRun}
+          onClick={() => {
+            if (d.photos!.files.length) {
+              photoTarget.current = d;
+              photoInput.current?.click();
+            } else finishPhotos(d);
+          }}
+        >
+          <ImageIcon /> {d.photos!.files.length ? "Add photo files" : "Finish photos"}
+        </Button>
+      )}
       {d.issues > 0 && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`${importBase}/history/${d.id}/errors`}><Download /> Report</a>}
       {d.hasBackup && data.canUndo && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`${importBase}/history/${d.id}/backup`}><ShieldCheck /> Backup</a>}
       {data.canUndo && d.canUndo && <Button variant="outline" size="sm" onClick={() => setUndo(d)}><RotateCcw /> Undo</Button>}
@@ -65,6 +102,13 @@ export function ImportHistory({ importBase, refreshKey, onChanged }: { importBas
   const note = (d: ImportRecord) => (
     <>
       {d.error && <p className="text-xs text-destructive">{d.error}</p>}
+      {d.photos && d.photos.total > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {photoRun?.id === d.id
+            ? `Saving photos… ${photoRun.s.done + photoRun.s.failed} of ${photoRun.s.total}`
+            : `Photos: ${d.photos.done} of ${d.photos.total} saved${d.photos.failed ? `, ${d.photos.failed} failed` : ""}${d.photos.files.length ? ` · waiting for ${d.photos.files.length} file(s)` : ""}${d.photos.links ? ` · ${d.photos.links} to download` : ""}`}
+        </p>
+      )}
       {d.status === "undone" && d.undoResult && <p className="text-xs text-muted-foreground">Undone by {d.undoneByName}: {d.undoResult.removed} removed, {d.undoResult.restored} restored{d.undoResult.kept ? `, ${d.undoResult.kept} kept (edited later)` : ""}</p>}
     </>
   );
@@ -107,6 +151,18 @@ export function ImportHistory({ importBase, refreshKey, onChanged }: { importBas
           </tbody>
         </Table>
       )}
+      <input
+        ref={photoInput}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (photoTarget.current) finishPhotos(photoTarget.current, files);
+        }}
+      />
       <ConfirmDialog
         open={!!undo}
         onClose={() => setUndo(null)}

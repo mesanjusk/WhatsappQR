@@ -80,3 +80,39 @@ test("super admin sees the Menu import tab with the restaurant name", async ({ p
   await page.getByRole("button", { name: "Import Menu" }).click();
   await expect(page.getByTestId("import-restaurant")).toHaveText("Cafe Mahi");
 });
+
+test("import with dish photos: photo files chosen with the menu file are saved to the dishes", async ({ page }) => {
+  const sharp = (await import("sharp")).default;
+  const jpg = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#c0392b" } }).jpeg().toBuffer();
+  const csv = ["Category,Item Name,Price,Food Type,Image URL", "Photo Snacks,Photo Samosa,25,Veg,samosa.jpg", "Photo Snacks,Photo Kachori,30,Veg,kachori.jpg"].join("\n");
+  await uiLogin(page, OWNER_B.phone, OWNER_B.password);
+  await page.goto("/dashboard/manage");
+  await page.getByRole("button", { name: "Import Menu" }).click();
+  const wizard = page.getByTestId("import-wizard");
+  await wizard.getByTestId("import-file").setInputFiles([
+    { name: "photos.csv", mimeType: "text/csv", buffer: Buffer.from(csv) },
+    { name: "Samosa.JPG", mimeType: "image/jpeg", buffer: jpg },
+  ]);
+  await wizard.getByRole("button", { name: "Preview", exact: true }).click();
+  const photos = wizard.getByTestId("import-photos");
+  await expect(photos).toContainText("1 of 2 photo file(s) chosen");
+  await expect(photos).toContainText("Missing: kachori.jpg");
+  await wizard.getByRole("button", { name: "Continue" }).click();
+  await wizard.getByTestId("import-confirm").click();
+  const result = page.getByTestId("import-result");
+  await expect(result).toContainText("2 added");
+  await expect(page.getByTestId("result-photos")).toContainText("1 of 2 photos added, 1 could not be saved");
+
+  const api = await apiAs(OWNER_B.phone, OWNER_B.password);
+  const { items } = await json<{ items: { name: string; image: { url: string } | null }[] }>(await api.get("/api/dashboard/items"));
+  const samosa = items.find((i) => i.name === "Photo Samosa")!;
+  expect(samosa.image?.url).toMatch(/^\/api\/media\/[a-f\d]{24}$/);
+  expect(items.find((i) => i.name === "Photo Kachori")!.image).toBeNull();
+  const img = await api.get(samosa.image!.url);
+  expect(img.status()).toBe(200);
+  expect(img.headers()["content-type"]).toBe("image/webp");
+
+  // Clean up so other tests see the same menu.
+  const { imports } = await json<{ imports: { id: string }[] }>(await api.get("/api/dashboard/import/history"));
+  await json(await api.post(`/api/dashboard/import/history/${imports[0].id}/undo`));
+});

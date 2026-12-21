@@ -5,7 +5,7 @@ import { cols, getClient, supportsTransactions } from "../db";
 import { env } from "../env";
 import { HttpError } from "../errors";
 import type { TenantContext } from "../auth/guards";
-import type { CategoryDoc, ImageRef, ImportMode, MenuImportDoc, MenuItemDoc, SubcategoryDoc } from "../types";
+import type { CategoryDoc, ImageRef, ImportMode, ImportPhoto, MenuImportDoc, MenuItemDoc, SubcategoryDoc } from "../types";
 import {
   FIELD_KEYS, MAX_IMPORT_ITEMS, MAX_IMPORT_ROWS, buildItems, cleanText, imageUrlKind, itemKey, nameKey, parseBool,
   type ImportItem, type RawCategory,
@@ -48,8 +48,14 @@ export interface PlannedItem {
   status: "create" | "update" | "skip" | "duplicate" | "error";
   existing: MenuItemDoc | null;
   message: string;
-  image: ImageRef | null | undefined;
+  image: ImageLookup;
 }
+
+/** A photo that is saved to the dish after the import: downloaded from a link, or uploaded as a file. */
+export interface PendingPhotoRef { pending: "url" | "file"; ref: string }
+export type ImageLookup = ImageRef | PendingPhotoRef | null | undefined;
+export const isStored = (x: ImageLookup): x is ImageRef => !!x && "url" in x;
+export const isPending = (x: ImageLookup): x is PendingPhotoRef => !!x && "pending" in x;
 
 export interface ImportPlan {
   items: PlannedItem[];
@@ -62,6 +68,8 @@ export interface ImportPlan {
     toCreate: number; toUpdate: number; skipped: number; invalidRows: number; toDelete: number; missingFoodType: number;
   };
   limitError: string | null;
+  /** Photos that will be saved after the import: how many come from links, and which file names are needed. */
+  photos: { links: number; files: string[] };
   existing: { cats: CategoryDoc[]; subs: SubcategoryDoc[]; items: MenuItemDoc[] };
 }
 
@@ -73,8 +81,8 @@ const MODE_TEXT: Record<ImportMode, string> = {
 };
 export const modeLabel = (m: ImportMode) => MODE_TEXT[m];
 
-async function resolveImages(t: TenantContext, items: ImportItem[]): Promise<Map<string, ImageRef | null>> {
-  const out = new Map<string, ImageRef | null>();
+async function resolveImages(t: TenantContext, items: ImportItem[]): Promise<Map<string, ImageLookup>> {
+  const out = new Map<string, ImageLookup>();
   const mediaIds = new Set<string>();
   for (const it of items) if (it.imageUrl && imageUrlKind(it.imageUrl) === "media") mediaIds.add(it.imageUrl.split("/").pop()!);
   const owned = new Set<string>();
@@ -91,8 +99,13 @@ async function resolveImages(t: TenantContext, items: ImportItem[]): Promise<Map
     if (kind === "media") {
       const id = u.split("/").pop()!;
       out.set(u, owned.has(id) ? { url: `/api/media/${id}`, provider: "mongo" } : null);
-    } else if (kind === "cloudinary") {
-      out.set(u, cloud && u.startsWith(`https://res.cloudinary.com/${cloud}/`) ? { url: u, provider: "cloudinary" } : null);
+    } else if (kind === "cloudinary" && cloud && u.startsWith(`https://res.cloudinary.com/${cloud}/`)) {
+      out.set(u, { url: u, provider: "cloudinary" });
+    } else if (kind === "cloudinary" || kind === "web") {
+      // Someone else's Cloudinary or any other site: downloaded and stored as this restaurant's own photo.
+      out.set(u, { pending: "url", ref: u });
+    } else if (kind === "file") {
+      out.set(u, { pending: "file", ref: u.trim() });
     }
   }
   return out;
@@ -208,6 +221,7 @@ export async function planImport(t: TenantContext, input: ImportInput): Promise<
       status = p.status === "create" ? "new" : p.status === "update" ? "update" : p.status === "duplicate" ? "duplicate" : p.status === "skip" ? "skip" : "error";
       if (p.message) (p.status === "error" ? errors : warnings).push(p.message);
       if (p.item.imageUrl && p.image === null) warnings.push("Image skipped – it is not a photo of this restaurant on SK QR Menu");
+      if (isPending(p.image) && p.image.pending === "url" && (p.status === "create" || p.status === "update")) warnings.push("Photo will be downloaded from the link after the import");
     }
     rowStatus.set(res.r, status);
     return { r: res.r, status, errors, warnings };
@@ -221,9 +235,15 @@ export async function planImport(t: TenantContext, input: ImportInput): Promise<
   if (finalItems > t.limits.maxItems) limitError = `This import would bring the menu to ${finalItems} dishes. Your plan allows ${t.limits.maxItems}.`;
   else if (finalCats > t.limits.maxCategories) limitError = `This import would bring the menu to ${finalCats} categories. Your plan allows ${t.limits.maxCategories}.`;
 
+  const withPhoto = planned.filter((p) => (p.status === "create" || p.status === "update") && isPending(p.image));
+  const photos = {
+    links: withPhoto.filter((p) => (p.image as PendingPhotoRef).pending === "url").length,
+    files: [...new Set(withPhoto.filter((p) => (p.image as PendingPhotoRef).pending === "file").map((p) => (p.image as PendingPhotoRef).ref))],
+  };
   return {
     items: planned,
     rows,
+    photos,
     newCategories,
     newSubcategories,
     deletions,
@@ -255,7 +275,7 @@ function translationsFor(hi?: string, mr?: string) {
 }
 
 /** Fields an import sets on an existing dish: only the ones the file supplied. */
-function itemSet(it: ImportItem, image: ImageRef | null | undefined): Record<string, unknown> {
+function itemSet(it: ImportItem, image: ImageLookup): Record<string, unknown> {
   const s: Record<string, unknown> = {};
   if (it.description !== undefined) s.description = it.description;
   if (it.variants) {
@@ -264,7 +284,7 @@ function itemSet(it: ImportItem, image: ImageRef | null | undefined): Record<str
   } else if (it.priceSupplied) s.price = it.price;
   if (it.discountPrice !== undefined) s.discountPrice = it.discountPrice;
   if (it.foodType) s.foodType = it.foodType;
-  if (image) s.image = image;
+  if (isStored(image)) s.image = image;
   if (it.dietary) s.dietary = it.dietary;
   if (it.allergens) s.allergens = it.allergens;
   if (it.spiceLevel !== undefined) s.spicyLevel = it.spiceLevel;
@@ -296,6 +316,7 @@ export interface CommitResult {
   replayed?: boolean;
   status: MenuImportDoc["status"];
   totals: MenuImportDoc["totals"];
+  photos: ReturnType<typeof photoSummary>;
 }
 
 export async function commitImport(t: TenantContext, input: CommitInput): Promise<CommitResult> {
@@ -323,6 +344,7 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
   const at = new Date();
   const importId = new ObjectId();
   const ops: Op[] = [];
+  const photos: ImportPhoto[] = [];
   const record: MenuImportDoc["changes"] = { created: { categories: [], subcategories: [], items: [] }, updated: [], deleted: { categories: [], subcategories: [], items: [] } };
   const { cats, subs } = plan.existing;
   const stamp = { updatedAt: at, importId };
@@ -426,19 +448,23 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
       const _id = new ObjectId();
       const doc: MenuItemDoc = {
         _id, restaurantId: t.restaurantId, categoryId: catId, subcategoryId: subId, name: it.name, description: it.description ?? "",
-        translations: translationsFor(it.hindiName, it.marathiName), image: p.image ?? null, price: it.price, discountPrice: it.discountPrice ?? null,
+        translations: translationsFor(it.hindiName, it.marathiName), image: isStored(p.image) ? p.image : null, price: it.price, discountPrice: it.discountPrice ?? null,
         variants: it.variants ?? [], foodType: it.foodType ?? "veg", dietary: it.dietary ?? [], allergens: it.allergens ?? [], spicyLevel: it.spiceLevel ?? 0,
         isBestseller: it.bestseller ?? false, isChefSpecial: it.chefSpecial ?? false, isTodaySpecial: it.todaySpecial ?? false,
         isAvailable: it.available ?? true, isActive: it.active ?? true, sortOrder: order, createdAt: at, deletedAt: null, ...stamp,
       };
       ops.push({ coll: "menuItems", op: { insertOne: { document: doc } } });
       record.created.items.push(_id);
+      if (isPending(p.image)) photos.push({ itemId: _id, source: p.image.pending, ref: p.image.ref, status: "pending" });
       created++;
     } else {
       const ex = p.existing!;
       const set = itemSet(it, p.image);
       if (fileOrder !== undefined && it.sortOrder === undefined) set.sortOrder = fileOrder;
-      record.updated.push({ coll: "menuItems", id: ex._id, before: { ...pick(ex as unknown as Record<string, unknown>, Object.keys(set)), importId: ex.importId ?? null } });
+      // A photo saved later still belongs to this import, so Undo must be able to put the old photo back.
+      const touched = isPending(p.image) ? [...Object.keys(set), "image"] : Object.keys(set);
+      record.updated.push({ coll: "menuItems", id: ex._id, before: { ...pick(ex as unknown as Record<string, unknown>, touched), importId: ex.importId ?? null } });
+      if (isPending(p.image)) photos.push({ itemId: ex._id, source: p.image.pending, ref: p.image.ref, status: "pending" });
       ops.push({ coll: "menuItems", op: { updateOne: { filter: { _id: ex._id, restaurantId: t.restaurantId, deletedAt: null }, update: { $set: { ...set, ...stamp } } } } });
       updated++;
     }
@@ -470,6 +496,7 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
     _id: importId, restaurantId: t.restaurantId, key: input.key, fileName: input.fileName || "menu", mode, status: "running",
     createdBy: t.user._id, createdByName: t.user.name, at, createdAt: new Date(), finishedAt: null,
     progress: { done: 0, total: ops.length }, totals, issues: issues.slice(0, 5000), changes: record, transactional, hasBackup: mode === "replace",
+    photos,
   };
   // The record (with everything needed to undo) is saved before any menu data is written.
   try {
@@ -491,7 +518,7 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
   try {
     await runOps(t, importId, ops, transactional);
     await c.menuImports.updateOne({ _id: importId }, { $set: { status: "completed", finishedAt: new Date(), "progress.done": ops.length } });
-    return { importId: importId.toHexString(), status: "completed", totals };
+    return { importId: importId.toHexString(), status: "completed", totals, photos: photoSummary(photos) };
   } catch (e) {
     console.error("[import] failed", e);
     const message = transactional ? "The import failed and nothing was changed. Please try again." : "The import stopped part-way. Use Undo in Import History to remove the part that was saved.";
@@ -503,7 +530,19 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
 function replay(prior: MenuImportDoc): CommitResult {
   if (prior.status === "running") throw new HttpError(409, "This import is still running. Please wait.");
   if (prior.status === "failed") throw new HttpError(409, prior.error || "This import failed. Start the import again.");
-  return { importId: prior._id.toHexString(), replayed: true, status: prior.status, totals: prior.totals };
+  return { importId: prior._id.toHexString(), replayed: true, status: prior.status, totals: prior.totals, photos: photoSummary(prior.photos ?? []) };
+}
+
+/** Counts of an import's photos, and the file names still waiting for their upload. */
+export function photoSummary(photos: ImportPhoto[]) {
+  const open = (x: ImportPhoto) => x.status === "pending" || x.status === "working";
+  return {
+    total: photos.length,
+    done: photos.filter((x) => x.status === "done").length,
+    failed: photos.filter((x) => x.status === "failed").length,
+    links: photos.filter((x) => x.source === "url" && open(x)).length,
+    files: [...new Set(photos.filter((x) => x.source === "file" && open(x)).map((x) => x.ref))],
+  };
 }
 
 async function runOps(t: TenantContext, importId: ObjectId, ops: Op[], transactional: boolean) {
@@ -604,7 +643,8 @@ export function publicImport(d: MenuImportDoc, restaurantName: string) {
   return {
     id: d._id.toHexString(), fileName: d.fileName, mode: d.mode, modeLabel: modeLabel(d.mode), status: stale ? ("failed" as const) : d.status,
     createdAt: d.createdAt, finishedAt: d.finishedAt, createdByName: d.createdByName, restaurant: restaurantName, progress: d.progress, totals: d.totals,
-    issues: d.issues.length, error: stale ? "The import was interrupted. Use Undo to remove anything it saved." : d.error ?? null, hasBackup: d.hasBackup,
+    photos: photoSummary(d.photos ?? []),
+    issues: d.issues.length + (d.photos ?? []).filter((p) => p.status === "failed").length, error: stale ? "The import was interrupted. Use Undo to remove anything it saved." : d.error ?? null, hasBackup: d.hasBackup,
     undoneAt: d.undoneAt ?? null, undoneByName: d.undoneByName ?? null, undoResult: d.undoResult ?? null,
     canUndo: d.status === "completed" || (d.status === "failed" && !d.transactional) || stale,
   };
@@ -615,7 +655,7 @@ export async function listImports(t: TenantContext) {
   const docs = await c.menuImports.find({ restaurantId: t.restaurantId }, { projection: { changes: 0, issues: 0 } }).sort({ createdAt: -1 }).limit(50).toArray();
   const issueCounts = await c.menuImports.aggregate<{ _id: ObjectId; n: number }>([{ $match: { _id: { $in: docs.map((d) => d._id) } } }, { $project: { n: { $size: "$issues" } } }]).toArray();
   const n = new Map(issueCounts.map((x) => [x._id.toHexString(), x.n]));
-  return docs.map((d) => ({ ...publicImport({ ...d, issues: [] } as MenuImportDoc, t.restaurant.name), issues: n.get(d._id.toHexString()) ?? 0 }));
+  return docs.map((d) => ({ ...publicImport({ ...d, issues: [] } as MenuImportDoc, t.restaurant.name), issues: (n.get(d._id.toHexString()) ?? 0) + (d.photos ?? []).filter((p) => p.status === "failed").length }));
 }
 
 export async function getImport(t: TenantContext, id: ObjectId) {

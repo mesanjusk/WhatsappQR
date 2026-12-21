@@ -60,6 +60,19 @@ export interface MenuImportDoc {
   undoneAt?: Date | null;
   undoneByName?: string;
   undoResult?: { removed: number; restored: number; kept: number };
+  /** Dish photos given as web links or file names, saved to the dishes after the import itself. */
+  photos?: ImportPhoto[];
+}
+
+export interface ImportPhoto {
+  itemId: ObjectId;
+  source: "url" | "file";
+  /** The https link, or the photo file name as written in the import file. */
+  ref: string;
+  status: "pending" | "working" | "done" | "failed";
+  error?: string;
+  /** When a worker claimed it (a claim older than a few minutes is retried). */
+  claimedAt?: Date;
 }
 
 export interface MenuImportBackupDoc {

@@ -22,7 +22,7 @@ export const FIELDS = [
   { key: "variantPrice", label: "Variant Price", synonyms: ["variantprice", "sizeprice", "portionprice", "optionprice"] },
   { key: "halfPrice", label: "Half Price", synonyms: ["halfprice", "half"] },
   { key: "fullPrice", label: "Full Price", synonyms: ["fullprice", "full"] },
-  { key: "imageUrl", label: "Image URL", synonyms: ["imageurl", "image", "photo", "photourl", "picture", "img", "imagelink"] },
+  { key: "imageUrl", label: "Image URL", synonyms: ["imageurl", "image", "photo", "photourl", "picture", "img", "imagelink", "imagefile", "photofile", "imagename", "photoname", "filename"] },
   { key: "dietary", label: "Dietary Tags", synonyms: ["dietarytags", "dietary", "tags", "diettags", "labels"] },
   { key: "allergens", label: "Allergens", synonyms: ["allergens", "allergen", "allergy", "allergies"] },
   { key: "spiceLevel", label: "Spice Level", synonyms: ["spicelevel", "spice", "spicy", "spiciness", "heat"] },
@@ -174,12 +174,25 @@ export function parseList(s: string | undefined, maxItems: number): string[] {
     .slice(0, maxItems);
 }
 
-/** Only photos already stored by SK QR Menu (Cloudinary or our media store) can be linked. */
-export function imageUrlKind(url: string): "media" | "cloudinary" | "other" {
+export const PHOTO_FILE_RE = /\.(jpe?g|png|webp)$/i;
+
+/**
+ * What the Image URL cell holds:
+ * - media / cloudinary: a photo already stored by SK QR Menu (linked directly);
+ * - web: a public https link (the server downloads and re-encodes it after the import);
+ * - file: the name of a photo file chosen together with the import file;
+ * - other: anything else (ignored with a warning).
+ */
+export function imageUrlKind(url: string): "media" | "cloudinary" | "web" | "file" | "other" {
   if (/^(https?:\/\/[^/]+)?\/api\/media\/[a-f\d]{24}$/i.test(url)) return "media";
   if (/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\//.test(url)) return "cloudinary";
+  if (/^https:\/\/[^\s/?#]+\.[^\s/?#]+(\/\S*)?$/i.test(url)) return "web";
+  if (!/[\\/:*?"<>|]/.test(url) && url.length <= 150 && PHOTO_FILE_RE.test(url)) return "file";
   return "other";
 }
+
+/** Photo file names are matched without regard to case or surrounding spaces. */
+export const photoKey = (name: string) => name.trim().toLowerCase();
 
 export const itemKey = (category: string, subcategory: string, name: string) =>
   [category, subcategory, name].map((s) => s.trim().toLowerCase().replace(/\s+/g, " ")).join("\u0001");
@@ -292,7 +305,8 @@ export function checkRow(raw: RawRow): RowCheck {
   let imageUrl: string | undefined;
   if (v.imageUrl?.trim()) {
     const u = v.imageUrl.trim().slice(0, 500);
-    if (imageUrlKind(u) === "other") warnings.push("Image URL skipped – only photos uploaded to SK QR Menu can be linked. Add photos from Menu Items.");
+    const kind = imageUrlKind(u);
+    if (kind === "other") warnings.push(/^http:\/\//i.test(u) ? "Image skipped – the link must start with https://" : "Image skipped – use an https:// link or a photo file name ending in .jpg, .png or .webp");
     else imageUrl = u;
   }
 

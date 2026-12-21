@@ -104,12 +104,20 @@ and **Export Menu** (Excel, CSV or JSON). The super admin has the same tools on 
   in a transaction; without transactions a failed import is marked failed and can be undone. **Import history** keeps the file name,
   date, user, mode and counts, with an error report, the backup (Replace) and **Undo**. Undo removes what the import added and puts
   back what it changed or removed, but keeps anything edited after the import.
-- **Images:** only photos already uploaded to this restaurant (`/api/media/…`) or to this app's Cloudinary account are linked;
-  other image URLs are skipped with a warning.
+- **Dish photos (Image URL column):** each cell can hold
+  - an **https link** to a photo (Google Drive and Dropbox share links work when shared with "Anyone with the link"). After the
+    import, the server downloads it (https only, public addresses only – checked again on every redirect, 15 s timeout, 5 MB
+    limit), re-encodes it and stores it like a normal upload;
+  - a **photo file name** such as `aloo-poha.jpg`: choose those JPG/PNG/WebP files together with the menu file (or later in
+    step 3). Large phone photos are scaled down in the browser before upload;
+  - a photo already stored by SK QR Menu (as in an export), which is linked as it is.
+
+  Photos are saved right after the dishes, with a progress bar. Photos that can't be saved are listed in the import report, and
+  Import history has **Finish photos** / **Add photo files** to complete them later. Undo also puts back a dish's previous photo.
 
 API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restaurants/{id}/import/…`): `POST parse`, `POST preview`,
 `POST commit`, `GET progress?key=`, `GET template?format=`, `GET history`, `GET history/{importId}`, `GET history/{importId}/errors`,
-`GET history/{importId}/backup`, `POST history/{importId}/undo`. Export: `GET /api/dashboard/export/menu?format=` and
+`GET history/{importId}/backup`, `POST history/{importId}/undo`, `POST history/{importId}/photos`. Export: `GET /api/dashboard/export/menu?format=` and
 `GET /api/admin/restaurants/{id}/export?format=`. New collections: `menuImports`, `menuImportBackups` (indexes are created on start);
 menu documents get an optional `importId`. No new environment variables.
 

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Braces, CheckCircle2, Columns3, Download, ExternalLink, FileSpreadsheet, FileText, ListChecks, RefreshCw,
+  AlertTriangle, ArrowLeft, ImageIcon, ArrowRight, Braces, CheckCircle2, Columns3, Download, ExternalLink, FileSpreadsheet, FileText, ListChecks, RefreshCw,
   Search, Trash2, Upload, X,
 } from "lucide-react";
 import { api } from "@/lib/client-api";
@@ -17,6 +17,8 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, StatCard, Table, Td, Th } from "@/components/ui/misc";
 import { ACCEPT, checkFiles, download, newKey, packFile } from "./upload";
+import { addPhotos, checkPhotos, isPhotoFile, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
+import { photoKey } from "@/lib/menu-import/fields";
 
 type Mode = "add" | "update" | "upsert" | "replace";
 type RowStatus = "new" | "update" | "skip" | "duplicate" | "error";
@@ -31,9 +33,10 @@ interface Summary {
 interface Preview {
   restaurant: string; canReplace: boolean; summary: Summary; rows: { r: number; status: RowStatus; errors: string[]; warnings: string[] }[];
   newCategories: string[]; newSubcategories: { category: string; name: string }[]; limitError: string | null;
+  photos: { links: number; files: string[] };
 }
 interface Totals { rows: number; items: number; created: number; updated: number; skipped: number; failed: number; deleted: number; categoriesCreated: number; subcategoriesCreated: number }
-interface Result { importId: string; replayed?: boolean; status: string; totals: Totals }
+interface Result { importId: string; replayed?: boolean; status: string; totals: Totals; photos: PhotoSummary }
 
 export interface WizardProps {
   /** e.g. /api/dashboard/import or /api/admin/restaurants/<id>/import */
@@ -106,12 +109,27 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
   const [result, setResult] = React.useState<Result | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const photoRef = React.useRef<HTMLInputElement>(null);
   const checkSeq = React.useRef(0);
+  const [photoFiles, setPhotoFiles] = React.useState<Map<string, File>>(new Map());
+  const [photoProgress, setPhotoProgress] = React.useState<PhotoSummary | null>(null);
+  const choosePhotos = (list: File[]) => {
+    const problem = checkPhotos(list);
+    if (problem) return toast.error(problem);
+    setPhotoFiles((m) => addPhotos(m, list));
+    if (list.length) toast.success(`${list.length} photo(s) added`);
+  };
 
   // ---------- step 1: upload ----------
-  const upload = async (list: File[]) => {
+  const upload = async (all: File[]) => {
+    const photos = all.filter(isPhotoFile);
+    const list = all.filter((f) => !isPhotoFile(f));
+    const photoProblem = checkPhotos(photos);
+    if (photoProblem) return toast.error(photoProblem);
+    if (!list.length && photos.length) return toast.error("Choose your menu file (Excel, CSV or JSON) together with the photos.");
     const problem = checkFiles(list);
     if (problem) return toast.error(problem);
+    if (photos.length) setPhotoFiles((m) => addPhotos(m, photos));
     setBusy(true);
     try {
       const form = new FormData();
@@ -271,9 +289,17 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
     };
     void poll();
     try {
-      const res = await api<Result>(`${importBase}/commit`, {
+      let res = await api<Result>(`${importBase}/commit`, {
         body: { rows, categories: parsed.categories, subcategories: parsed.subcategories, mode, fileName: parsed.fileName, key, confirmFoodType: confirmFood, confirmReplace: typed },
       });
+      stop = true;
+      setProgress(null);
+      // Then the photos: uploaded files first, then the ones from links.
+      if (res.photos && (res.photos.files.length || res.photos.links)) {
+        setPhotoProgress(res.photos);
+        const photos = await runPhotos(`${importBase}/history/${res.importId}`, res.photos, photoFiles, setPhotoProgress);
+        res = { ...res, photos };
+      }
       setResult(res);
       onDone?.();
     } catch (e) {
@@ -283,6 +309,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
       stop = true;
       setBusy(false);
       setProgress(null);
+      setPhotoProgress(null);
     }
   };
 
@@ -296,6 +323,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
     setFailure(null);
     setTyped("");
     setMode("add");
+    setPhotoFiles(new Map());
     setQ("");
     setCatFilter("");
     setStatusFilter("");
@@ -360,11 +388,11 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
             <div className="rounded-full bg-primary/10 p-4 text-primary">{busy ? <RefreshCw className="size-7 animate-spin" /> : <Upload className="size-7" />}</div>
             <div>
               <p className="font-semibold">{busy ? "Reading your file…" : mobile ? "Tap to choose your menu file" : "Drag your menu file here, or click to browse"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together. Dish photos named in the Image URL column can be chosen at the same time.</p>
             </div>
             <FormatIcons />
           </div>
-          <input ref={inputRef} type="file" accept={ACCEPT} multiple className="hidden" data-testid="import-file" onChange={(e) => upload([...(e.target.files ?? [])])} />
+          <input ref={inputRef} type="file" accept={`${ACCEPT},${PHOTO_ACCEPT}`} multiple className="hidden" data-testid="import-file" onChange={(e) => upload([...(e.target.files ?? [])])} />
           <p className="text-xs text-muted-foreground">Nothing is saved until you confirm in step 4. Formulas and macros in files are never run.</p>
         </div>
       )}
@@ -429,6 +457,28 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
           </div>
           {s && <p className="text-sm text-muted-foreground">{s.toCreate} new dish(es) will be added{s.toUpdate ? `, ${s.toUpdate} updated` : ""}{s.skipped ? `, ${s.skipped} skipped (already on the menu)` : ""}{mode === "replace" && s.toDelete ? `, ${s.toDelete} removed` : ""}.</p>}
           {preview?.limitError && <p className="text-sm text-destructive" role="alert">{preview.limitError}</p>}
+          {preview && (preview.photos.links > 0 || preview.photos.files.length > 0) && (() => {
+            const missing = preview.photos.files.filter((n) => !photoFiles.has(photoKey(n)));
+            const found = preview.photos.files.length - missing.length;
+            return (
+              <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm" data-testid="import-photos">
+                <p className="flex items-center gap-2 font-medium"><ImageIcon className="size-4" /> Dish photos</p>
+                {preview.photos.links > 0 && <p>{preview.photos.links} photo(s) will be downloaded from the links in your file after the import.</p>}
+                {preview.photos.files.length > 0 && (
+                  <p>
+                    {found} of {preview.photos.files.length} photo file(s) chosen.
+                    {missing.length > 0 && <span className="text-amber-700 dark:text-amber-400"> Missing: {missing.slice(0, 6).join(", ")}{missing.length > 6 ? ` and ${missing.length - 6} more` : ""}. Dishes without their photo are still imported.</span>}
+                  </p>
+                )}
+                {preview.photos.files.length > 0 && (
+                  <>
+                    <Button variant="outline" size="sm" onClick={() => photoRef.current?.click()}><ImageIcon /> Add photo files</Button>
+                    <input ref={photoRef} type="file" accept={PHOTO_ACCEPT} multiple className="hidden" data-testid="import-photo-files" onChange={(e) => { choosePhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="relative sm:w-64">
@@ -558,6 +608,12 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
               <p className="mt-1 text-muted-foreground">You can try again safely: the same import is never saved twice. Anything partly saved can be undone from Import history.</p>
             </div>
           )}
+          {photoProgress && (
+            <div className="space-y-1" aria-live="polite" data-testid="photo-progress">
+              <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-green-600 transition-all" style={{ width: `${photoProgress.total ? Math.round(((photoProgress.done + photoProgress.failed) / photoProgress.total) * 100) : 5}%` }} /></div>
+              <p className="text-xs text-muted-foreground">Saving photos… {photoProgress.done + photoProgress.failed} of {photoProgress.total}</p>
+            </div>
+          )}
           {progress && (
             <div className="space-y-1" aria-live="polite">
               <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 5}%` }} /></div>
@@ -593,8 +649,14 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
             <ul className="space-y-1 text-sm text-muted-foreground">
               <li>{result.totals.categoriesCreated} new categories, {result.totals.subcategoriesCreated} new subcategories</li>
               <li>{result.totals.skipped} skipped, {result.totals.failed} rows with problems</li>
+              {result.photos?.total > 0 && (
+                <li data-testid="result-photos">
+                  {result.photos.done} of {result.photos.total} photos added{result.photos.failed ? `, ${result.photos.failed} could not be saved (see the report)` : ""}
+                  {result.photos.links > 0 ? `, ${result.photos.links} still downloading – finish them from Import history` : ""}
+                </li>
+              )}
             </ul>
-            {(result.totals.failed > 0 || result.totals.skipped > 0) && (
+            {(result.totals.failed > 0 || result.totals.skipped > 0 || result.photos?.failed > 0) && (
               <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`${importBase}/history/${result.importId}/errors`}><Download /> Download report</a>
             )}
             <p className="text-xs text-muted-foreground">Changed your mind? Undo this import from Import history.</p>

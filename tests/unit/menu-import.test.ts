@@ -4,7 +4,8 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/excel";
-import { applyMapping, autoMap, buildItems, checkRow, parsePrice, type FieldKey } from "@/lib/menu-import/fields";
+import { applyMapping, autoMap, buildItems, checkRow, imageUrlKind, parsePrice, type FieldKey } from "@/lib/menu-import/fields";
+import { directPhotoUrl, downloadPhoto, isPrivateAddress } from "@/lib/menu-import/photos";
 import { decodeUpload, parseImport } from "@/lib/menu-import/parse";
 import { inspectXlsxZip } from "@/lib/menu-import/zip-guard";
 import { buildMenuWorkbook, menuCsv, SAMPLE, sampleJson } from "@/lib/menu-import/export";
@@ -40,9 +41,19 @@ describe("prices and values", () => {
     const r = checkRow({ r: 2, v: { category: "नाश्ता", name: "'=Poha", price: "60", foodType: "शाकाहारी", marathiName: "पोहे" } });
     expect(r.row).toMatchObject({ category: "नाश्ता", name: "=Poha", foodType: "veg", marathiName: "पोहे" });
   });
-  it("only links photos stored by SK QR Menu", () => {
-    expect(checkRow({ r: 2, v: { category: "A", name: "B", price: "1", imageUrl: "https://evil.example/x.png" } }).warnings.join()).toMatch(/Image URL skipped/);
-    expect(checkRow({ r: 2, v: { category: "A", name: "B", price: "1", imageUrl: "https://menu.sanjusk.in/api/media/0123456789abcdef01234567" } }).row?.imageUrl).toBeTruthy();
+  it("accepts photos as https links, photo file names or SK QR Menu photos", () => {
+    const img = (imageUrl: string) => checkRow({ r: 2, v: { category: "A", name: "B", price: "1", imageUrl } });
+    expect(imageUrlKind("https://menu.sanjusk.in/api/media/0123456789abcdef01234567")).toBe("media");
+    expect(imageUrlKind("https://res.cloudinary.com/demo/image/upload/v1/x.jpg")).toBe("cloudinary");
+    expect(imageUrlKind("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing")).toBe("web");
+    expect(imageUrlKind("Aloo Poha.JPG")).toBe("file");
+    expect(imageUrlKind("photos/aloo.jpg")).toBe("other");
+    expect(imageUrlKind("aloo.gif")).toBe("other");
+    expect(img("https://example.com/x.png").row?.imageUrl).toBe("https://example.com/x.png");
+    expect(img("paneer-tikka.webp").row?.imageUrl).toBe("paneer-tikka.webp");
+    expect(img("http://example.com/x.png").warnings.join()).toMatch(/https/);
+    expect(img("not a photo").warnings.join()).toMatch(/Image skipped/);
+    expect(img("not a photo").row?.imageUrl).toBeUndefined();
   });
 });
 
@@ -168,5 +179,24 @@ describe("export", () => {
     const csv = menuCsv([{ ...SAMPLE.items[0], name: "=cmd|' /C calc'!A0", description: "+SUM(1)" } as Record<FieldKey, string | number>]);
     expect(csv).toContain("'=cmd");
     expect(csv).toContain("'+SUM(1)");
+  });
+});
+
+describe("photo downloads", () => {
+  it("refuses private and internal network addresses", () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.9", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "224.0.0.1"]) expect(isPrivateAddress(ip), ip).toBe(true);
+    for (const ip of ["8.8.8.8", "142.250.1.1", "2606:4700::1111"]) expect(isPrivateAddress(ip), ip).toBe(false);
+  });
+  it("turns Google Drive and Dropbox share links into direct downloads", () => {
+    expect(directPhotoUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing")).toBe("https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp");
+    expect(directPhotoUrl("https://www.dropbox.com/s/abc/poha.jpg?dl=0")).toBe("https://www.dropbox.com/s/abc/poha.jpg?dl=1");
+    expect(directPhotoUrl("https://example.com/a.jpg")).toBe("https://example.com/a.jpg");
+  });
+  it("never connects to private addresses or plain http", async () => {
+    await expect(downloadPhoto("https://127.0.0.1/x.jpg")).rejects.toThrow(/private/);
+    await expect(downloadPhoto("https://[::1]/x.jpg")).rejects.toThrow(/private/);
+    await expect(downloadPhoto("https://localhost/x.jpg")).rejects.toThrow(/private/);
+    await expect(downloadPhoto("http://example.com/x.jpg")).rejects.toThrow(/https/);
+    await expect(downloadPhoto("https://example.com:8443/x.jpg")).rejects.toThrow(/standard/);
   });
 });

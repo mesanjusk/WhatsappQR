@@ -128,7 +128,7 @@ export async function buildMenuWorkbook(data: { items: Record<FieldKey, string |
     ["Food Type", "Veg, Non-Veg or Egg. If left empty you will be asked to confirm Veg before importing."],
     ["Variants (sizes, Half/Full)", "One row per variant with the same Category, Subcategory and Item Name, and a Variant Name and Variant Price, e.g. Veg Club Sandwich – Toasted 170 and Grilled 170."],
     ["Same dish, two categories", "Allowed: a dish is identified by Category + Subcategory + Item Name, so it can have a different price in each category."],
-    ["Image URL", "Only photos already uploaded to SK QR Menu (as in an export) can be linked. Add new photos from Menu Items."],
+    ["Image URL", "Optional dish photo. Either an https:// link to a photo (Google Drive share links work; the photo must be shared with 'Anyone with the link'), or a photo file name such as aloo-poha.jpg – then choose those photo files together with this file when importing. JPG, PNG or WebP. Links from an export are kept as they are."],
     ["Dietary Tags / Allergens", "Separate several values with commas, e.g. Jain, Gluten-free."],
     ["Spice Level", "0 (none) to 3 (hot), or None / Mild / Medium / Hot."],
     ["Yes / No columns", "Bestseller, Chef Special, Today's Special, Available and Active: Yes or No. Empty means No for flags and Yes for Available and Active."],
@@ -170,7 +170,7 @@ const S = (category: string, subcategory: string, name: string, price: number | 
 
 export const SAMPLE = {
   items: [
-    S("Breakfast", "Indian", "Aloo Poha", 60, { hindiName: "आलू पोहा", marathiName: "आलू पोहे" }),
+    S("Breakfast", "Indian", "Aloo Poha", 60, { hindiName: "आलू पोहा", marathiName: "आलू पोहे", imageUrl: "aloo-poha.jpg" }),
     S("Breakfast", "Indian", "Aloo Paratha", 100, { description: "Served with curd and pickle" }),
     S("Soup", "Veg Soup", "Cream of Tomato", 160),
     S("Main Course", "Paneer", "Paneer Butter Masala", 320, { bestseller: "Yes", spiceLevel: 1, allergens: "Dairy" }),
