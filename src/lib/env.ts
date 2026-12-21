@@ -6,12 +6,19 @@ function required(name: string): string {
   return v;
 }
 
+/** Database name from the path of a MongoDB connection string ("mongodb+srv://u:p@host/MenuQR?x=y" -> "MenuQR"). */
+export function dbNameFromUri(uri: string | undefined): string {
+  const m = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?#]+)/.exec(uri ?? "");
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
 export const env = {
   get mongoUri() {
     return required("MONGODB_URI");
   },
   get mongoDb() {
-    return process.env.MONGODB_DB || "skqrmenu";
+    // MONGODB_DB wins; otherwise use the database named in the connection string; otherwise "skqrmenu".
+    return process.env.MONGODB_DB?.trim() || dbNameFromUri(process.env.MONGODB_URI) || "skqrmenu";
   },
   get authSecret() {
     const s = required("AUTH_SECRET");

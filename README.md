@@ -97,11 +97,11 @@ The super admin can do the same from **Settings → Demo data**.
 ## Deploying to Vercel (menu.sanjusk.in)
 
 1. **MongoDB Atlas:** in the existing cluster, create a **new database user** with `readWrite` on the `skqrmenu` database only.
-   Do not reuse credentials from other apps. The app only touches the database named in `MONGODB_DB`.
+   Do not reuse credentials from other apps. The app only touches one database: `MONGODB_DB`, or if that is not set, the database named at the end of `MONGODB_URI` (e.g. `...mongodb.net/MenuQR`).
    Allow Vercel to connect: Network Access → `0.0.0.0/0`, or Atlas' Vercel integration.
 2. **Vercel:** New Project → import `mesanjusk/WhatsappQR` → framework Next.js (defaults). Add these environment variables (Production):
    - `MONGODB_URI`: the new user's connection string
-   - `MONGODB_DB`: `skqrmenu`
+   - `MONGODB_DB`: optional if `MONGODB_URI` ends with the database name (e.g. `/MenuQR`); otherwise e.g. `skqrmenu`
    - `AUTH_SECRET`: output of `openssl rand -base64 48`
    - `APP_URL` and `AUTH_URL`: `https://menu.sanjusk.in`
    - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER=skqrmenu`

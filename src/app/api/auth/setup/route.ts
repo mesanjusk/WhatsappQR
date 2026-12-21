@@ -22,7 +22,7 @@ export const GET = route(async () => {
   const tokenOk = env.setupToken.length >= 16;
   // Tells the person deploying why /setup is hidden. Reveals no secret values.
   const reason = hasAdmin ? "A super admin already exists. Sign in at /login." : !env.setupToken ? "SETUP_TOKEN is not set in this deployment's environment." : !tokenOk ? "SETUP_TOKEN must be at least 16 characters." : "Ready. Open /setup.";
-  return { available: !hasAdmin && tokenOk, reason };
+  return { available: !hasAdmin && tokenOk, reason, database: env.mongoDb };
 });
 
 export const POST = route(async (req) => {
