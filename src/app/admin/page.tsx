@@ -15,7 +15,7 @@ export default async function AdminHome() {
   return (
     <>
       <PageHeader title="Platform overview" description="All restaurants on SK QR Menu" actions={<Link href="/admin/restaurants?new=1" className={buttonVariants()}>Add restaurant</Link>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
         <StatCard label="Total restaurants" value={s.restaurants.total} icon={<Store />} hint={`${s.restaurants.archived} archived`} />
         <StatCard label="Active restaurants" value={s.restaurants.active} icon={<CheckCircle2 />} tone="success" />
         <StatCard label="Inactive (suspended)" value={s.restaurants.inactive} icon={<PauseCircle />} tone="warning" />

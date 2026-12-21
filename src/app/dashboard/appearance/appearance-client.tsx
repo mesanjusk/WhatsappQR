@@ -42,8 +42,8 @@ export function AppearanceClient({ canEdit }: { canEdit: boolean }) {
   return (
     <>
       <PageHeader title="Appearance" description="Change how your menu looks. Your dishes and prices are not affected." actions={<Button size="lg" disabled={!canEdit} loading={saving} onClick={async () => { setSaving(true); try { await api("/api/dashboard/theme", { method: "PUT", body: theme }); toast.success("Design published to your live menu"); } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); } }}>Save & publish</Button>} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_440px]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader><CardTitle>Preset themes</CardTitle></CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -98,9 +98,9 @@ export function AppearanceClient({ canEdit }: { canEdit: boolean }) {
             </CardContent>
           </Card>
         </div>
-        <div className="xl:sticky xl:top-20 xl:self-start">
+        <div className="min-w-0 xl:sticky xl:top-20 xl:self-start">
           <div className="mb-3 flex justify-center"><Tabs value={device} onChange={setDevice} tabs={[{ value: "mobile", label: "Mobile" }, { value: "desktop", label: "Desktop" }]} /></div>
-          {menu ? <PreviewFrame menu={menu} theme={theme} device={device} /> : <Skeleton className="mx-auto h-[640px] w-[380px]" />}
+          {menu ? <PreviewFrame menu={menu} theme={theme} device={device} /> : <Skeleton className="mx-auto h-[640px] w-[380px] max-w-full" />}
         </div>
       </div>
     </>

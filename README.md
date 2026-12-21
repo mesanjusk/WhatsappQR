@@ -20,7 +20,13 @@ Cloudinary for images (MongoDB fallback in development), Vitest + Playwright for
 | `SUPER_ADMIN` | S K Digital. Every restaurant, subscription, plan, user, analytics and setting. Can open any restaurant's dashboard ("view as"). |
 | `RESTAURANT_OWNER` | Only their own restaurant. |
 | `RESTAURANT_STAFF` | Only their own restaurant, limited to the permissions the owner grants (e.g. only sold-out toggles). |
-| Public customer | Read-only public menu. No login. No ordering or payment. |
+| Public customer | Public menu, no login. Can send an order on WhatsApp if the restaurant has switched ordering on. No online payment. |
+
+Restaurant owners and staff sign in with their **WhatsApp number and password** (10-digit Indian numbers get `+91`
+automatically; `+91 98765 43210`, `09876543210` and `919876543210` are the same login). The super admin signs in with email.
+Invites and password links are shared with a "Send on WhatsApp" button (and also emailed if an email is on file).
+"Forgot password" for a WhatsApp login tells staff to ask their owner and owners to contact S K Digital, who can
+generate a new single-use password link from the restaurant's page.
 
 Every tenant record carries `restaurantId`. The server always takes the restaurant from the session, never from the request.
 A request for another restaurant's record returns 404.
@@ -56,10 +62,24 @@ Use one of these:
 2. **One-time web setup:** set a random `SETUP_TOKEN` (16+ characters), open `/setup`, enter the token and create the account.
    The page returns 404 once a super admin exists. Remove `SETUP_TOKEN` afterwards.
 
+## WhatsApp ordering (optional, per restaurant)
+
+Off by default. The owner turns it on in **Dashboard → WhatsApp Ordering** and chooses dine-in / takeaway / delivery,
+the receiving WhatsApp number, minimum order, delivery charge and a note. Guests add dishes (and variants) to a cart
+on the public menu, enter their name (and table or address), and the app opens WhatsApp with the order already typed.
+Nothing is paid online and orders are not stored on the server; only an anonymous "order sent" count appears in analytics.
+Staff cannot change the setting unless they have the profile permission.
+
+## Mobile-first UI
+
+The public menu, cart, login and both dashboards are designed for phones first: bottom tab bar with a "More" sheet,
+44 px touch targets, 16 px inputs (no iOS zoom), dialogs that open as bottom sheets, and tables that turn into cards.
+Automated tests check every dashboard and admin page on a phone for sideways scrolling.
+
 ### Demo data (testing only)
 
 `npm run seed:demo` creates two demo restaurants ("Spice Garden Family Restaurant" and "Cafe Mahi") with owners and menus,
-and prints the generated owner passwords once. `npm run demo:remove` deletes only records flagged `isDemo`.
+and prints the owner WhatsApp logins (+91 90000 00001 / 00002) and generated passwords once. `npm run demo:remove` deletes only records flagged `isDemo`.
 The super admin can do the same from **Settings → Demo data**.
 
 ## Scripts

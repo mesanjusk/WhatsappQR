@@ -23,7 +23,7 @@ export default async function DashboardHome({ searchParams }: { searchParams: Pr
     <>
       {denied && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You don&apos;t have permission to open that page. Ask the restaurant owner for access.</p>}
       <PageHeader title={`Welcome, ${t.user.name.split(" ")[0]}`} description={t.restaurant.name} actions={<><Link href="/dashboard/menu?new=1" className={buttonVariants({ size: "lg" })}>Add dish</Link><a href={`/${t.restaurant.slug}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>View live menu</a></>} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Categories" value={o.categories} icon={<FolderTree />} />
         <StatCard label="Subcategories" value={o.subcategories} icon={<Layers />} />
         <StatCard label="Total dishes" value={o.dishes} icon={<UtensilsCrossed />} hint={o.hidden ? `${o.hidden} hidden` : undefined} />
@@ -39,7 +39,7 @@ export default async function DashboardHome({ searchParams }: { searchParams: Pr
           <CardContent className="space-y-3">
             <CopyLink value={url} />
             <p className="text-sm text-muted-foreground">This link is inside your QR code. Change prices, dishes and photos anytime — customers always see the latest menu without reprinting.</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
               <Link href="/dashboard/qr" className={buttonVariants({ variant: "outline" })}><QrCode /> Download QR codes</Link>
               <Link href="/dashboard/specials" className={buttonVariants({ variant: "outline" })}><Star /> Set today&apos;s specials</Link>
               <Link href="/dashboard/menu?status=soldout" className={buttonVariants({ variant: "outline" })}>Manage sold-out dishes</Link>

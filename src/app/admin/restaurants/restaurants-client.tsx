@@ -9,7 +9,8 @@ import { api } from "@/lib/client-api";
 import { formatDate } from "@/lib/format";
 import { SUB_STATUS_LABEL } from "@/lib/subscription-status";
 import type { SubscriptionStatus } from "@/lib/types";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useIsMobile } from "@/lib/use-media";
 import { Input, Select } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, Skeleton, Table, Td, Th } from "@/components/ui/misc";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,6 +27,7 @@ export const subTone = (s?: SubscriptionStatus) =>
 export const statusTone = (s: string) => (s === "active" ? "success" : s === "suspended" ? "warning" : "default");
 
 export function RestaurantsClient({ plans }: { plans: { _id: string; name: string }[] }) {
+  const isMobile = useIsMobile();
   const sp = useSearchParams();
   const router = useRouter();
   const [q, setQ] = React.useState(sp.get("q") ?? "");
@@ -64,18 +66,18 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
     <>
       <PageHeader title="Restaurants" description="Create, manage, suspend and archive restaurants" actions={<Button onClick={() => setCreating(true)}><Plus /> Add restaurant</Button>} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-60 flex-1">
+        <div className="relative min-w-0 basis-full sm:min-w-60 sm:basis-auto sm:flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder="Search by name, city, owner, phone, slug…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         </div>
-        <Select className="w-44" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status filter">
+        <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status filter">
           <option value="">Active & suspended</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
           <option value="archived">Archived</option>
           <option value="all">All</option>
         </Select>
-        <Select className="w-48" value={sub} onChange={(e) => { setSub(e.target.value); setPage(1); }} aria-label="Subscription filter">
+        <Select className="min-w-0 flex-1 sm:w-48 sm:flex-none" value={sub} onChange={(e) => { setSub(e.target.value); setPage(1); }} aria-label="Subscription filter">
           <option value="">Any subscription</option>
           {(["trial", "active", "expiring_soon", "expired", "suspended"] as SubscriptionStatus[]).map((s) => <option key={s} value={s}>{SUB_STATUS_LABEL[s]}</option>)}
         </Select>
@@ -87,6 +89,32 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
         <EmptyState icon={<Store />} title="No restaurants found" description={q || status || sub ? "Try different filters." : "Add your first restaurant to get started."} action={<Button onClick={() => setCreating(true)}><Plus /> Add restaurant</Button>} />
       ) : (
         <>
+          {isMobile ? (
+            <ul className="space-y-3">
+              {data.items.map((r) => (
+                <li key={r.id} className="rounded-xl border bg-card p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/admin/restaurants/${r.id}`} className="font-semibold hover:underline">{r.name}</Link>
+                      <div className="truncate text-xs text-muted-foreground">/{r.slug}{r.city && ` · ${r.city}`}</div>
+                    </div>
+                    <Badge tone={statusTone(r.status)} className="shrink-0 capitalize">{r.status}</Badge>
+                  </div>
+                  <div className="mt-2 text-sm">{r.ownerName || "—"}{r.mobile && <span className="text-muted-foreground"> · {r.mobile}</span>}</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {r.subscription ? <Badge tone={subTone(r.subscription.status)}>{SUB_STATUS_LABEL[r.subscription.status]} · until {formatDate(r.subscription.expiryDate)}</Badge> : <Badge>No subscription</Badge>}
+                    {r.isDemo && <Badge tone="info">Demo</Badge>}
+                    <span>{r.itemCount} dishes · {r.scanCount} scans</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <Button variant="outline" onClick={() => openDashboard(r.id)}><LayoutDashboard /> Open</Button>
+                    <a className={buttonVariants({ variant: "outline" })} href={`/${r.slug}`} target="_blank" rel="noreferrer"><ExternalLink /> Menu</a>
+                    <Link href={`/admin/restaurants/${r.id}`} className={buttonVariants()}>Manage</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <Table>
             <thead>
               <tr>
@@ -133,6 +161,7 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
               ))}
             </tbody>
           </Table>
+          )}
           <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
             <span>{data.total} restaurant{data.total === 1 ? "" : "s"}</span>
             <div className="flex items-center gap-2">

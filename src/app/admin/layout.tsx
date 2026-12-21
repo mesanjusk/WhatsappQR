@@ -6,10 +6,10 @@ import { superAdminForPage } from "@/lib/auth/guards";
 export const metadata: Metadata = { title: { default: "Admin", template: "%s | SK QR Menu Admin" }, robots: { index: false } };
 
 const nav: NavItem[] = [
-  { href: "/admin", label: "Dashboard", icon: "LayoutDashboard", exact: true },
-  { href: "/admin/restaurants", label: "Restaurants", icon: "Store" },
-  { href: "/admin/subscriptions", label: "Subscriptions", icon: "CreditCard" },
-  { href: "/admin/analytics", label: "Analytics", icon: "BarChart3" },
+  { href: "/admin", label: "Dashboard", short: "Home", icon: "LayoutDashboard", exact: true, tab: true },
+  { href: "/admin/restaurants", label: "Restaurants", icon: "Store", tab: true },
+  { href: "/admin/subscriptions", label: "Subscriptions", short: "Plans", icon: "CreditCard", tab: true },
+  { href: "/admin/analytics", label: "Analytics", icon: "BarChart3", tab: true },
   { href: "/admin/settings", label: "Settings", icon: "Settings" },
 ];
 

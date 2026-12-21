@@ -9,6 +9,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { SUB_STATUS_LABEL } from "@/lib/subscription-status";
 import type { PlanLimits, SubscriptionStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/lib/use-media";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, Skeleton, Table, Tabs, Td, Th } from "@/components/ui/misc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +23,7 @@ interface Plan { _id: string; name: string; description: string; priceMonthly: n
 const emptyPlan = { name: "", description: "", priceMonthly: 499, priceYearly: 4999, trialDays: 14, isActive: true, limits: { maxCategories: 30, maxItems: 300, maxStaff: 3, maxTables: 30, brandedQr: true, multilingual: true, analytics: true, importExport: true } };
 
 export function SubscriptionsClient() {
+  const isMobile = useIsMobile();
   const [tab, setTab] = React.useState<"subs" | "plans">("subs");
   const [status, setStatus] = React.useState("");
   const [loaded, setLoaded] = React.useState<{ status: string; data: { items: SubRow[]; recentPayments: Payment[] } } | null>(null);
@@ -62,11 +64,27 @@ export function SubscriptionsClient() {
 
       {tab === "subs" && (
         <div className="space-y-6">
-          <Select className="w-56" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter">
+          <Select className="w-full sm:w-56" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter">
             <option value="">All statuses</option>
             {(["trial", "active", "expiring_soon", "expired", "suspended"] as SubscriptionStatus[]).map((s) => <option key={s} value={s}>{SUB_STATUS_LABEL[s]}</option>)}
           </Select>
-          {!data ? <Skeleton className="h-80" /> : data.items.length === 0 ? <EmptyState title="No subscriptions match" /> : (
+          {!data ? <Skeleton className="h-80" /> : data.items.length === 0 ? <EmptyState title="No subscriptions match" /> : isMobile ? (
+            <ul className="space-y-3">
+              {data.items.map((s) => (
+                <li key={s.id} className="rounded-xl border bg-card p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/admin/restaurants/${s.restaurantId}`} className="font-semibold hover:underline">{s.restaurant}</Link>
+                      <div className="text-xs text-muted-foreground">{s.city}</div>
+                    </div>
+                    <Badge tone={subTone(s.status)} className="shrink-0">{SUB_STATUS_LABEL[s.status]}</Badge>
+                  </div>
+                  <div className="mt-2 text-sm">{s.plan} · <span className="capitalize">{s.billingCycle}</span> · {formatINR(s.amount)}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">Expires {formatDate(s.expiryDate)}{s.daysLeft != null && (s.daysLeft >= 0 ? ` · ${s.daysLeft} days left` : ` · ${-s.daysLeft} days ago`)}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
             <Table>
               <thead><tr><Th>Restaurant</Th><Th>Plan</Th><Th>Cycle</Th><Th>Amount</Th><Th>Expiry</Th><Th>Status</Th></tr></thead>
               <tbody>
@@ -89,7 +107,7 @@ export function SubscriptionsClient() {
               {!data?.recentPayments.length ? <p className="text-sm text-muted-foreground">No payments recorded yet. Record payments from a restaurant&apos;s Subscription tab.</p> : (
                 <ul className="divide-y text-sm">
                   {data.recentPayments.map((p) => (
-                    <li key={p._id} className="flex justify-between py-2"><span>{p.restaurant} · {p.method}{p.reference && ` · ${p.reference}`}</span><span><b>{formatINR(p.amount)}</b> · {formatDate(p.paidAt)}</span></li>
+                    <li key={p._id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between"><span>{p.restaurant} · {p.method}{p.reference && ` · ${p.reference}`}</span><span><b>{formatINR(p.amount)}</b> · {formatDate(p.paidAt)}</span></li>
                   ))}
                 </ul>
               )}

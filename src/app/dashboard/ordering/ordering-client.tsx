@@ -115,7 +115,7 @@ export function OrderingClient({ initial, restaurantName, restaurantWhatsapp, ca
       </div>
 
       {canEdit && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 p-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0">
           <Button size="lg" className="w-full sm:w-auto" disabled={!dirty} loading={saving} onClick={() => save()}>Save changes</Button>
         </div>
       )}

@@ -34,11 +34,11 @@ export function EmptyState({ icon, title, description, action }: { icon?: React.
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1">{actions}</div>}
     </div>
   );
 }
@@ -46,12 +46,12 @@ export function PageHeader({ title, description, actions }: { title: string; des
 export function StatCard({ label, value, icon, hint, tone }: { label: string; value: React.ReactNode; icon?: React.ReactNode; hint?: string; tone?: "primary" | "warning" | "danger" | "success" }) {
   const toneCls = { primary: "text-primary bg-primary/10", warning: "text-amber-600 bg-amber-500/10", danger: "text-red-600 bg-red-500/10", success: "text-green-600 bg-green-500/10" }[tone ?? "primary"];
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border bg-card p-3 shadow-sm sm:p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        {icon && <div className={cn("rounded-lg p-2 [&_svg]:size-4", toneCls)}>{icon}</div>}
+        <p className="text-xs text-muted-foreground sm:text-sm">{label}</p>
+        {icon && <div className={cn("shrink-0 rounded-lg p-1.5 sm:p-2 [&_svg]:size-4", toneCls)}>{icon}</div>}
       </div>
-      <p className="mt-2 text-2xl font-bold tabular-nums">{value}</p>
+      <p className="mt-1 truncate text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -79,7 +79,7 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
           type="button"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer", value === t.value ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
+          className={cn("min-h-10 rounded-md px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer sm:min-h-0", value === t.value ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground")}
         >
           {t.label}
         </button>

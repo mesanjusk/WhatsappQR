@@ -35,12 +35,12 @@ export function Dialog({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "m-auto w-[calc(100%-1.5rem)] rounded-2xl border bg-card p-0 text-card-foreground shadow-2xl",
+        "m-auto w-[calc(100%-1.5rem)] rounded-2xl border bg-card p-0 text-card-foreground shadow-2xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none",
         { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size],
       )}
     >
       {open && (
-        <div className="flex max-h-[88vh] flex-col">
+        <div className="flex max-h-[88dvh] flex-col">
           <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
             <div>
               <h2 className="text-lg font-semibold">{title}</h2>
@@ -51,7 +51,7 @@ export function Dialog({
             </Button>
           </div>
           <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3">{footer}</div>}
+          {footer && <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>*]:flex-1">{footer}</div>}
         </div>
       )}
     </dialog>

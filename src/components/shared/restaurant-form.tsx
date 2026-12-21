@@ -158,7 +158,7 @@ export function RestaurantForm({
       )}
 
       <div className="flex justify-end">
-        <Button type="submit" size="lg" loading={saving}>{submitLabel}</Button>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" loading={saving}>{submitLabel}</Button>
       </div>
     </form>
   );

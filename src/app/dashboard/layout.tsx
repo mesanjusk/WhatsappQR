@@ -10,13 +10,13 @@ import type { StaffPermission } from "@/lib/types";
 export const metadata: Metadata = { title: { default: "Dashboard", template: "%s | SK QR Menu" }, robots: { index: false } };
 
 const NAV: (NavItem & { perm?: StaffPermission; ownerOnly?: boolean })[] = [
-  { href: "/dashboard", label: "Overview", icon: "LayoutDashboard", exact: true },
+  { href: "/dashboard", label: "Overview", short: "Home", icon: "LayoutDashboard", exact: true, tab: true },
   { href: "/dashboard/manage", label: "Menu Management", icon: "FileSpreadsheet" },
   { href: "/dashboard/categories", label: "Categories", icon: "FolderTree" },
   { href: "/dashboard/subcategories", label: "Subcategories", icon: "Layers" },
-  { href: "/dashboard/menu", label: "Menu Items", icon: "UtensilsCrossed" },
-  { href: "/dashboard/specials", label: "Today's Specials", icon: "Star" },
-  { href: "/dashboard/qr", label: "QR Codes", icon: "QrCode" },
+  { href: "/dashboard/menu", label: "Menu Items", short: "Dishes", icon: "UtensilsCrossed", tab: true },
+  { href: "/dashboard/specials", label: "Today's Specials", short: "Specials", icon: "Star", tab: true },
+  { href: "/dashboard/qr", label: "QR Codes", short: "QR", icon: "QrCode", tab: true },
   { href: "/dashboard/ordering", label: "WhatsApp Ordering", icon: "ShoppingBag", perm: "profile.edit" },
   { href: "/dashboard/appearance", label: "Appearance", icon: "Palette", perm: "appearance.edit" },
   { href: "/dashboard/analytics", label: "Analytics", icon: "BarChart3", perm: "analytics.view" },

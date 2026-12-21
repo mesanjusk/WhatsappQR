@@ -36,7 +36,7 @@ export function MenuPreviewDialog({ open, onClose }: { open: boolean; onClose: (
       <div className="mb-3 flex justify-center">
         <Tabs value={device} onChange={setDevice} tabs={[{ value: "mobile", label: "Mobile" }, { value: "desktop", label: "Desktop" }]} />
       </div>
-      {menu ? <PreviewFrame menu={menu} device={device} /> : <Skeleton className="mx-auto h-[640px] w-[380px]" />}
+      {menu ? <PreviewFrame menu={menu} device={device} /> : <Skeleton className="mx-auto h-[640px] w-[380px] max-w-full" />}
     </Dialog>
   );
 }
