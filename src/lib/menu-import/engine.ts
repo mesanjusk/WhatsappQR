@@ -99,6 +99,8 @@ async function resolveImages(t: TenantContext, items: ImportItem[]): Promise<Map
 }
 
 export async function planImport(t: TenantContext, input: ImportInput): Promise<ImportPlan> {
+  // Rows with no text in any column (e.g. formatted but empty spreadsheet rows) are ignored.
+  input = { ...input, rows: input.rows.filter((x) => Object.values(x.v).some((v) => v != null && v.trim() !== "")) };
   const { items, results } = buildItems(input.rows);
   if (items.length > MAX_IMPORT_ITEMS) throw new HttpError(400, `This file has ${items.length} dishes. Import at most ${MAX_IMPORT_ITEMS} at a time.`);
   const c = await cols();

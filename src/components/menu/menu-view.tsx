@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Clock, Flame, Info, MapPin, MessageCircle, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
+import { BookOpen, Clock, Flame, Info, Leaf, MapPin, MessageCircle, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
@@ -108,26 +108,31 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
     );
   }
 
-  // cards, dark, traditional: photo cards
+  // cards, dark, traditional: food-app list – details on the left, photo with ADD on the right.
   return (
-    <div className="flex w-full gap-3 rounded-2xl p-3 shadow-sm" style={{ background: "var(--m-card)", border: "1px solid var(--m-border)" }}>
+    <div className="flex w-full gap-4 border-b border-dashed py-4 last:border-b-0" style={{ borderColor: "var(--m-border)" }} data-testid="dish">
       <button type="button" onClick={() => onOpen(item)} className={cn("min-w-0 flex-1 cursor-pointer text-left transition active:opacity-80", dim)}>
-        <div className="flex items-center gap-2">
-          <FoodMark type={item.foodType} size={14} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FoodMark type={item.foodType} size={15} />
           <Tags item={item} lang={lang} />
         </div>
-        <h3 className="mt-1 font-semibold leading-snug" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
-        <div className="mt-1"><Price item={item} layout={layout} /></div>
-        {showDescriptions && desc && <p className="mt-1 line-clamp-2 text-sm opacity-70">{desc}</p>}
+        <h3 className="mt-1 text-base font-bold leading-snug sm:text-[17px]" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
+        <div className="mt-0.5 text-[15px]"><Price item={item} layout={layout} /></div>
+        {showDescriptions && desc && (
+          <p className="mt-1.5 text-sm leading-snug opacity-65">
+            <span className="line-clamp-2">{desc}</span>
+            {desc.length > 90 && <span className="font-semibold opacity-90">{ui(lang, "more")}</span>}
+          </p>
+        )}
       </button>
       {(img || control) && (
-        <div className={cn("flex shrink-0 flex-col items-center", !img && "justify-end")}>
+        <div className={cn("relative flex w-[118px] shrink-0 flex-col items-center sm:w-[136px]", !img && "justify-center")}>
           {img && (
-            <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("relative size-24 cursor-pointer overflow-hidden rounded-xl bg-black/5 sm:size-28", dim)}>
-              <img src={imgUrl(item.image!.url, 240)} alt="" width={112} height={112} loading="lazy" decoding="async" className="size-full object-cover" />
+            <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("relative aspect-square w-full cursor-pointer overflow-hidden rounded-2xl bg-black/5 shadow-sm", dim)}>
+              <img src={imgUrl(item.image!.url, 280)} alt="" width={136} height={136} loading="lazy" decoding="async" className="size-full object-cover" />
             </button>
           )}
-          {control && <div className={cn("relative", img && "-mt-5")}>{control}</div>}
+          {control && <div className={cn("relative z-[1]", img && "-mt-5")}>{control}</div>}
         </div>
       )}
     </div>
@@ -151,6 +156,9 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const [openItem, setOpenItem] = React.useState<PublicItem | null>(null);
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [showInfo, setShowInfo] = React.useState(false);
+  const [closedCats, setClosedCats] = React.useState<Record<string, boolean>>({});
+  const [onlyBest, setOnlyBest] = React.useState(false);
+  const [showNav, setShowNav] = React.useState(false);
   const navRef = React.useRef<HTMLDivElement>(null);
   const ordering = r.ordering;
   const [cart, setCart] = React.useState<CartLine[]>([]);
@@ -220,15 +228,19 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const matches = React.useCallback(
     (i: PublicItem) => {
       if (diet !== "all" && i.foodType !== diet) return false;
+      if (onlyBest && !i.isBestseller) return false;
       if (!needle) return true;
       return [i.name, i.description, i.translations?.hi?.name, i.translations?.mr?.name].some((s) => s?.toLowerCase().includes(needle));
     },
-    [diet, needle],
+    [diet, needle, onlyBest],
   );
   const filtered = menu.items.filter(matches);
   const specials = filtered.filter((i) => i.isTodaySpecial);
   const diets = (["veg", "nonveg", "egg"] as FoodType[]).filter((d) => menu.items.some((i) => i.foodType === d));
   const visibleCats = menu.categories.filter((c) => filtered.some((i) => i.categoryId === c.id));
+  const allVeg = menu.items.length > 0 && menu.items.every((i) => i.foodType === "veg");
+  const hasBest = menu.items.some((i) => i.isBestseller);
+  const photoLayout = layout !== "classic" && layout !== "minimal";
 
   // Scroll spy for the sticky category bar.
   React.useEffect(() => {
@@ -304,6 +316,14 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                 {to12h(r.hours.open)} – {to12h(r.hours.close)}
               </span>
             </div>
+            <div className={cn("mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold", theme.headerStyle === "centered" && "justify-center")}>
+              {allVeg && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-green-600/10 px-2.5 py-1 text-green-700 dark:text-green-400"><Leaf className="size-3.5" />{ui(lang, "pureVeg")}</span>
+              )}
+              <span className="rounded-full px-2.5 py-1" style={{ background: `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`, color: "var(--m-primary)" }}>
+                {menu.items.length} {ui(lang, "dishes")}
+              </span>
+            </div>
           </div>
         </div>
         {tableLabel && (
@@ -322,7 +342,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   );
 
   return (
-    <div className={cn(menuFontVars, "min-h-dvh", count > 0 ? "pb-28" : "pb-10", layout === "traditional" && "trad-border")} style={vars}>
+    <div className={cn(menuFontVars, "min-h-dvh", count > 0 ? "pb-36" : "pb-24", layout === "traditional" && "trad-border")} style={vars}>
       {layout === "traditional" && (
         <div aria-hidden className="h-3 w-full" style={{ background: `repeating-linear-gradient(45deg, ${theme.primaryColor} 0 10px, ${theme.secondaryColor} 10px 20px)` }} />
       )}
@@ -359,21 +379,32 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               </select>
             )}
           </div>
-          {diets.length > 1 && (
-            <div className="mt-2 flex gap-2" role="group" aria-label="Food type filter">
-              {(["all", ...diets] as const).map((d) => (
+          {(diets.length > 1 || hasBest) && (
+            <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filters">
+              {(diets.length > 1 ? (["all", ...diets] as const) : []).map((d) => (
                 <button
                   key={d}
                   type="button"
                   aria-pressed={diet === d}
                   onClick={() => setDiet(d)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
                   style={diet === d ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
                 >
                   {d !== "all" && <FoodMark type={d} size={12} />}
                   {ui(lang, d === "all" ? "all" : d)}
                 </button>
               ))}
+              {hasBest && (
+                <button
+                  type="button"
+                  aria-pressed={onlyBest}
+                  onClick={() => setOnlyBest((v) => !v)}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
+                  style={onlyBest ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
+                >
+                  <Star className="size-3.5" />{ui(lang, "bestseller")}
+                </button>
+              )}
             </div>
           )}
           <nav ref={navRef} className="no-scrollbar -mx-4 mt-2 flex gap-1 overflow-x-auto px-4 pb-2" aria-label="Menu categories">
@@ -427,23 +458,58 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const groups = c.subcategories.map((s) => ({ s, items: catItems.filter((i) => i.subcategoryId === s.id) })).filter((g) => g.items.length);
           const desc = tr(c.description, c.translations, lang, "description");
           const list = (items: PublicItem[]) => (
-            <div className={cn(layout === "classic" || layout === "minimal" ? "" : "grid gap-3", (layout === "cards" || layout === "dark" || layout === "traditional") && !narrow && "md:grid-cols-2")}>
+            <div>
               {items.map((i) => <ItemRow key={i.id} item={i} lang={lang} layout={layout} showImages={showImages} showDescriptions={theme.showDescriptions} onOpen={open} order={orderFor(i)} />)}
             </div>
           );
+          const closed = photoLayout && !!closedCats[c.id] && !needle;
+          if (photoLayout) {
+            return (
+              <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-44" aria-labelledby={`h-${c.id}`}>
+                <div aria-hidden className="-mx-4 h-2" style={{ background: `color-mix(in srgb, var(--m-border) 70%, transparent)` }} />
+                {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 900)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
+                <button
+                  type="button"
+                  aria-expanded={!closed}
+                  onClick={() => setClosedCats((p) => ({ ...p, [c.id]: !p[c.id] }))}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 pb-1 pt-4 text-left"
+                >
+                  <span className="min-w-0">
+                    <h2 id={`h-${c.id}`} className="text-lg font-extrabold leading-tight" style={{ fontFamily: "var(--m-heading-font)", color: layout === "dark" ? "var(--m-primary)" : undefined }}>
+                      {tr(c.name, c.translations, lang)} <span className="text-sm font-semibold opacity-50">({catItems.length})</span>
+                    </h2>
+                    {desc && <span className="mt-0.5 block text-xs opacity-65">{desc}</span>}
+                  </span>
+                  <ChevronDown className={cn("size-5 shrink-0 transition-transform", closed && "-rotate-90")} />
+                </button>
+                {!closed && (
+                  <>
+                    {direct.length > 0 && list(direct)}
+                    {groups.map(({ s, items }) => (
+                      <div key={s.id}>
+                        <h3 className="mt-2 border-l-4 pl-2 text-sm font-bold uppercase tracking-wide opacity-80" style={{ borderColor: "var(--m-primary)" }}>
+                          {tr(s.name, s.translations, lang)} <span className="font-normal opacity-60">· {items.length}</span>
+                        </h3>
+                        {list(items)}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </section>
+            );
+          }
           return (
             <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-44 pt-8" aria-labelledby={`h-${c.id}`}>
-              {layout === "classic" || layout === "traditional" ? (
+              {layout === "classic" ? (
                 <div className="mb-3 text-center">
                   <h2 id={`h-${c.id}`} className="inline-flex items-center gap-3 text-xl font-bold uppercase tracking-[0.15em]" style={{ fontFamily: "var(--m-heading-font)", color: "var(--m-primary)" }}>
-                    <span aria-hidden>{layout === "traditional" ? "❁" : "—"}</span>{tr(c.name, c.translations, lang)}<span aria-hidden>{layout === "traditional" ? "❁" : "—"}</span>
+                    <span aria-hidden>—</span>{tr(c.name, c.translations, lang)}<span aria-hidden>—</span>
                   </h2>
                   {desc && <p className="mt-1 text-sm opacity-70">{desc}</p>}
                 </div>
               ) : (
                 <div className="mb-3">
-                  {showImages && c.image?.url && layout !== "minimal" && <img src={imgUrl(c.image.url, 900)} alt="" loading="lazy" className="mb-3 h-28 w-full rounded-2xl object-cover" />}
-                  <h2 id={`h-${c.id}`} className="text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)", color: layout === "dark" ? "var(--m-primary)" : undefined }}>
+                  <h2 id={`h-${c.id}`} className="text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>
                     {tr(c.name, c.translations, lang)} <span className="text-sm font-normal opacity-50">({catItems.length})</span>
                   </h2>
                   {desc && <p className="mt-0.5 text-sm opacity-70">{desc}</p>}
@@ -482,6 +548,41 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
         </footer>
       </main>
 
+      {!preview && visibleCats.length > 1 && !showCart && (
+        <button
+          type="button"
+          onClick={() => setShowNav(true)}
+          className="fixed right-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-5 text-sm font-bold text-white shadow-2xl active:scale-95"
+          style={{ bottom: ordering && count > 0 ? "calc(5.5rem + env(safe-area-inset-bottom))" : "calc(1.25rem + env(safe-area-inset-bottom))" }}
+          aria-label={ui(lang, "browseMenu")}
+        >
+          <BookOpen className="size-4" />{ui(lang, "menu")}
+        </button>
+      )}
+      {showNav && (
+        <Sheet onClose={() => setShowNav(false)} label={ui(lang, "browseMenu")}>
+          <h2 className="mb-2 text-lg font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "browseMenu")}</h2>
+          <ul className="divide-y" style={{ borderColor: "var(--m-border)" }}>
+            {visibleCats.map((c) => (
+              <li key={c.id} style={{ borderColor: "var(--m-border)" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNav(false);
+                    setClosedCats((p) => ({ ...p, [c.id]: false }));
+                    setTimeout(() => jump(c.id), 50);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left"
+                  style={activeCat === c.id ? { color: "var(--m-primary)", fontWeight: 700 } : undefined}
+                >
+                  <span>{tr(c.name, c.translations, lang)}</span>
+                  <span className="text-sm opacity-60">{filtered.filter((i) => i.categoryId === c.id).length}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
       {openItem && <ItemSheet item={openItem} lang={lang} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
