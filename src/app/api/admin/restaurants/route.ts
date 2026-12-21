@@ -2,6 +2,7 @@ import type { Filter } from "mongodb";
 import { body, escapeRegex, pageParams, route } from "@/lib/api";
 import { cols, oid } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/auth/guards";
+import { conflict } from "@/lib/errors";
 import { adminRestaurantSchema } from "@/lib/validators";
 import { createRestaurant, inviteUser } from "@/lib/restaurants";
 import { computeSubscriptionState } from "@/lib/subscription-status";
@@ -69,12 +70,16 @@ export const GET = route(async (req) => {
 export const POST = route(async (req) => {
   const { user } = await requireSuperAdmin();
   const data = await body(req, adminRestaurantSchema);
-  const { ownerEmail, planId, trialDays, slug, ...profile } = data;
+  const { ownerPhone, ownerEmail, planId, trialDays, slug, ...profile } = data;
+  // Check the owner's login number before creating anything, so a conflict leaves no half-created restaurant.
+  if (ownerPhone && (await (await cols()).users.findOne({ phone: ownerPhone, deletedAt: null }))) {
+    throw conflict("This WhatsApp number is already registered with another account");
+  }
   const r = await createRestaurant({ ...profile, slug: slug || undefined }, { planId: planId ? oid(planId) : null, trialDays });
   let invite = null;
-  if (ownerEmail) {
-    invite = await inviteUser({ email: ownerEmail, name: profile.ownerName || profile.name, phone: profile.mobile, role: "RESTAURANT_OWNER", restaurantId: r._id });
+  if (ownerPhone) {
+    invite = await inviteUser({ phone: ownerPhone, email: ownerEmail || "", name: profile.ownerName || profile.name, role: "RESTAURANT_OWNER", restaurantId: r._id });
   }
   await audit(user, "restaurant.create", { restaurantId: r._id, entityId: r._id, meta: { name: r.name, slug: r.slug } });
-  return { id: r._id, slug: r.slug, invite: invite ? { link: invite.link, emailed: invite.emailed, expiresAt: invite.expiresAt } : null };
+  return { id: r._id, slug: r.slug, invite: invite ? { link: invite.link, emailed: invite.emailed, expiresAt: invite.expiresAt, phone: invite.phone } : null };
 });

@@ -10,7 +10,7 @@ const day = 86400_000;
 
 test("suspended restaurant: public menu unavailable, owner read-only, data kept; reactivation restores", async ({ page }) => {
   const { admin, id, slug } = await restaurantB();
-  const owner = await apiAs(OWNER_B.email, OWNER_B.password);
+  const owner = await apiAs(OWNER_B.phone, OWNER_B.password);
   const cat = await json<{ id: string }>(await owner.post("/api/dashboard/categories", { data: { name: "Hot Coffee" } }));
   await json(await owner.post("/api/dashboard/items", { data: { name: "Filter Coffee", price: 60, categoryId: cat.id } }));
   await page.goto(`/${slug}`);

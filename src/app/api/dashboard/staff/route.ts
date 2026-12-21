@@ -19,6 +19,6 @@ export const POST = route(async (req) => {
   const data = await body(req, staffSchema);
   await assertLimit(t, "staff");
   const res = await inviteUser({ ...data, role: "RESTAURANT_STAFF", restaurantId: t.restaurantId });
-  await audit(t.user, "staff.invite", { restaurantId: t.restaurantId, entityId: res.userId, meta: { email: data.email, permissions: data.permissions } });
-  return { ok: true, link: res.link, emailed: res.emailed, expiresAt: res.expiresAt };
+  await audit(t.user, "staff.invite", { restaurantId: t.restaurantId, entityId: res.userId, meta: { phone: data.phone, permissions: data.permissions } });
+  return { ok: true, link: res.link, emailed: res.emailed, expiresAt: res.expiresAt, phone: res.phone };
 });

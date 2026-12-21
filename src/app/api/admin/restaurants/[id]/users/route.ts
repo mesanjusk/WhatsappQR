@@ -4,7 +4,7 @@ import { cols, oid } from "@/lib/db";
 import { notFound } from "@/lib/errors";
 import { requireSuperAdmin } from "@/lib/auth/guards";
 import { inviteUser } from "@/lib/restaurants";
-import { email } from "@/lib/validators";
+import { email, loginPhone } from "@/lib/validators";
 import { STAFF_PERMISSIONS } from "@/lib/types";
 import { audit } from "@/lib/audit";
 
@@ -19,14 +19,14 @@ export const POST = route<Ctx>(async (req, ctx) => {
   const data = await body(
     req,
     z.object({
-      email,
+      phone: loginPhone,
+      email: z.union([email, z.literal("")]).optional().default(""),
       name: z.string().trim().min(2).max(100),
-      phone: z.string().trim().max(20).optional(),
       role: z.enum(["RESTAURANT_OWNER", "RESTAURANT_STAFF"]),
       permissions: z.array(z.enum(STAFF_PERMISSIONS)).optional(),
     }),
   );
   const res = await inviteUser({ ...data, restaurantId: r._id });
-  await audit(user, "user.invite", { restaurantId: r._id, entityId: res.userId, meta: { email: data.email, role: data.role } });
-  return { ok: true, link: res.link, emailed: res.emailed, expiresAt: res.expiresAt };
+  await audit(user, "user.invite", { restaurantId: r._id, entityId: res.userId, meta: { phone: data.phone, role: data.role } });
+  return { ok: true, link: res.link, emailed: res.emailed, expiresAt: res.expiresAt, phone: res.phone };
 });

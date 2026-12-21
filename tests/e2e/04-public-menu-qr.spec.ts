@@ -31,7 +31,7 @@ test("unknown restaurant shows 404", async () => {
 });
 
 test("downloaded QR codes decode to the correct menu URL and table", async () => {
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   await json(await api.post("/api/dashboard/qr", { data: { labels: ["Table 1", "Table 2"] } }));
   const { items } = await json<{ items: Qr[] }>(await api.get("/api/dashboard/qr"));
   const main = items.find((q) => q.type === "restaurant")!;
@@ -65,7 +65,7 @@ test("the scanned URL opens the menu, with the table name for table QR codes", a
 });
 
 test("price changes are visible on the public menu immediately, without regenerating the QR", async ({ page }) => {
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   const before = await json<{ items: Qr[] }>(await api.get("/api/dashboard/qr"));
   await page.goto("/vanasthali");
   await expect(page.getByText("₹280").first()).toBeVisible();
@@ -89,7 +89,7 @@ test("price changes are visible on the public menu immediately, without regenera
 });
 
 test("language switch shows Hindi translation with English fallback", async ({ page }) => {
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   await json(await updateProfile(api, { languages: ["en", "hi", "mr"], defaultLanguage: "en" }));
   const { items } = await json<{ items: { _id: string; name: string }[] }>(await api.get("/api/dashboard/items"));
   const tikka = items.find((i) => i.name === "Paneer Tikka")!;

@@ -44,8 +44,8 @@ export const DELETE = route<Ctx>(async (_req, ctx) => {
   const target = await load(ctx);
   if (target.role === "SUPER_ADMIN") throw badRequest("Super admin accounts cannot be removed here");
   const { users } = await cols();
-  await users.updateOne({ _id: target._id }, { $set: { deletedAt: new Date(), status: "disabled", email: `deleted+${target._id}+${target.email}` } });
+  await users.updateOne({ _id: target._id }, { $set: { deletedAt: new Date(), status: "disabled", email: target.email ? `deleted+${target._id}+${target.email}` : "", phone: "", deletedPhone: target.phone } });
   await revokeUserSessions(target._id);
-  await audit(user, "user.remove", { restaurantId: target.restaurantId, entityId: target._id, meta: { email: target.email } });
+  await audit(user, "user.remove", { restaurantId: target.restaurantId, entityId: target._id, meta: { phone: target.phone, email: target.email } });
   return { ok: true };
 });

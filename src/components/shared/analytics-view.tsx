@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { Download, Eye, QrCode, Users, MousePointerClick } from "lucide-react";
+import { Download, Eye, QrCode, Users, MousePointerClick, ShoppingBag } from "lucide-react";
 import { api } from "@/lib/client-api";
 import type { AnalyticsResult } from "@/lib/analytics";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -75,14 +75,15 @@ export function AnalyticsView({ endpoint, exportEndpoint, restaurants }: { endpo
 
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard label="Menu visits" value={data.totals.visits} icon={<Eye />} hint="All landings (raw count)" />
             <StatCard label="Estimated unique visitors" value={data.totals.estimatedUnique} icon={<Users />} hint="Sum of daily unique devices" tone="success" />
             <StatCard label="QR scans" value={data.totals.qr + data.totals.table} icon={<QrCode />} hint={`${data.totals.table} from table QR codes`} tone="warning" />
             <StatCard label="Direct / shared link" value={data.totals.direct} icon={<MousePointerClick />} />
+            {data.totals.whatsappOrders > 0 && <StatCard label="WhatsApp orders sent" value={data.totals.whatsappOrders} icon={<ShoppingBag />} hint="Guests who tapped “Send order”" tone="success" />}
           </div>
           {data.totals.visits === 0 ? (
             <EmptyState icon={<QrCode />} title="No visits in this period yet" description="Visits appear here as soon as customers scan your QR code. Your own preview visits are not counted." />

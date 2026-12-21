@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, OWNER_A, OWNER_B, anon, apiAs, db, fakeIp, json, updateProfile } from "./helpers";
+import { ADMIN, OWNER_A, OWNER_B, STAFF_A, anon, apiAs, db, fakeIp, json, updateProfile } from "./helpers";
 
 const REAL_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 type Totals = { visits: number; estimatedUnique: number; qr: number; table: number; direct: number };
 
 test("visits are tracked by source (QR, table, direct) and bots are excluded", async ({ browser }) => {
-  const owner = await apiAs(OWNER_B.email, OWNER_B.password);
+  const owner = await apiAs(OWNER_B.phone, OWNER_B.password);
   const before = (await json<{ totals: Totals }>(await owner.get("/api/dashboard/analytics?range=7d"))).totals;
   await json(await owner.post("/api/dashboard/qr", { data: { labels: ["Table 5"] } }));
 
@@ -57,7 +57,7 @@ test("changing the slug keeps old links and printed QR codes working via a perma
   expect(page.status()).toBe(200);
   expect(await page.text()).toContain("Paneer Tikka");
   // Owners can't change their own slug
-  const owner = await apiAs(OWNER_A.email, OWNER_A.password);
+  const owner = await apiAs(OWNER_A.phone, OWNER_A.password);
   await json(await updateProfile(owner, { slug: "hijack" })); // accepted, but slug is ignored
   expect((await ctx.get("/hijack")).status()).toBe(404);
   // New QR URLs use the new slug
@@ -66,11 +66,11 @@ test("changing the slug keeps old links and printed QR codes working via a perma
 });
 
 test("staff permissions: availability-only staff can mark sold out but not edit prices or settings", async () => {
-  const owner = await apiAs(OWNER_A.email, OWNER_A.password);
-  const invite = await json<{ link: string }>(await owner.post("/api/dashboard/staff", { data: { name: "Waiter One", email: "staff.a@e2e.test", permissions: ["availability.edit"] } }));
+  const owner = await apiAs(OWNER_A.phone, OWNER_A.password);
+  const invite = await json<{ link: string }>(await owner.post("/api/dashboard/staff", { data: { name: "Waiter One", phone: STAFF_A.phone, permissions: ["availability.edit"] } }));
   const ctx = await anon();
-  await json(await ctx.post("/api/auth/accept-invite", { data: { token: new URL(invite.link).searchParams.get("token"), password: "StaffPass1234" }, headers: { "x-forwarded-for": fakeIp() } }));
-  const staff = await apiAs("staff.a@e2e.test", "StaffPass1234");
+  await json(await ctx.post("/api/auth/accept-invite", { data: { token: new URL(invite.link).searchParams.get("token"), password: STAFF_A.password }, headers: { "x-forwarded-for": fakeIp() } }));
+  const staff = await apiAs(STAFF_A.phone, STAFF_A.password);
   const { items } = await json<{ items: { _id: string; name: string }[] }>(await staff.get("/api/dashboard/items"));
   const id = items.find((i) => i.name === "Dal Tadka")!._id;
   await json(await staff.patch(`/api/dashboard/items/${id}`, { data: { isAvailable: false } }));
@@ -78,7 +78,7 @@ test("staff permissions: availability-only staff can mark sold out but not edit 
   expect((await staff.post("/api/dashboard/categories", { data: { name: "X" } })).status()).toBe(403);
   expect((await staff.put("/api/dashboard/theme", { data: { preset: "royal-dark" } })).status()).toBe(403);
   expect((await staff.get("/api/dashboard/export/backup")).status()).toBe(403);
-  expect((await staff.post("/api/dashboard/staff", { data: { name: "Y", email: "y@e2e.test" } })).status()).toBe(403);
+  expect((await staff.post("/api/dashboard/staff", { data: { name: "Y", phone: "9876500099" } })).status()).toBe(403);
   await json(await staff.patch(`/api/dashboard/items/${id}`, { data: { isAvailable: true } }));
 });
 

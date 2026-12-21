@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, Skeleton, Table, Td, Th } from "@/components/ui/misc";
 import { Dialog } from "@/components/ui/dialog";
-import { CopyLink } from "@/components/ui/copy-link";
+import { InviteShare } from "@/components/shared/invite-share";
 import { emptyRestaurant, RestaurantForm, restaurantPayload } from "@/components/shared/restaurant-form";
 
 interface Row {
@@ -35,7 +35,7 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
   const [page, setPage] = React.useState(1);
   const [data, setData] = React.useState<{ items: Row[]; total: number; limit: number } | null>(null);
   const [creating, setCreating] = React.useState(sp.get("new") === "1");
-  const [invite, setInvite] = React.useState<{ link: string; emailed: boolean; slug: string; id: string } | null>(null);
+  const [invite, setInvite] = React.useState<{ link: string; emailed: boolean; phone: string; slug: string; id: string; name: string } | null>(null);
   const [reload, setReload] = React.useState(0);
 
   React.useEffect(() => {
@@ -152,11 +152,11 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
           submitLabel="Create restaurant"
           onSubmit={async (v) => {
             try {
-              const res = await api<{ id: string; slug: string; invite: { link: string; emailed: boolean } | null }>("/api/admin/restaurants", { body: restaurantPayload(v, "admin-create") });
+              const res = await api<{ id: string; slug: string; invite: { link: string; emailed: boolean; phone: string } | null }>("/api/admin/restaurants", { body: restaurantPayload(v, "admin-create") });
               toast.success("Restaurant created");
               setCreating(false);
               setReload((x) => x + 1);
-              if (res.invite) setInvite({ ...res.invite, slug: res.slug, id: res.id });
+              if (res.invite) setInvite({ ...res.invite, slug: res.slug, id: res.id, name: v.name });
               else router.push(`/admin/restaurants/${res.id}`);
             } catch (e) {
               toast.error((e as Error).message);
@@ -168,8 +168,7 @@ export function RestaurantsClient({ plans }: { plans: { _id: string; name: strin
       <Dialog open={!!invite} onClose={() => setInvite(null)} title="Owner invitation created" footer={<Button onClick={() => invite && router.push(`/admin/restaurants/${invite.id}`)}>Manage restaurant</Button>}>
         {invite && (
           <div className="space-y-3 text-sm">
-            <p>{invite.emailed ? "An invitation email has been sent. You can also share this link:" : "Email is not configured. Share this secure link with the owner (e.g. on WhatsApp). It is valid for 7 days and works once."}</p>
-            <CopyLink value={invite.link} />
+            <InviteShare link={invite.link} phone={invite.phone} emailed={invite.emailed} restaurantName={invite.name} />
             <p className="text-muted-foreground">Public menu: <a className="text-primary underline" href={`/${invite.slug}`} target="_blank" rel="noreferrer">/{invite.slug}</a></p>
           </div>
         )}

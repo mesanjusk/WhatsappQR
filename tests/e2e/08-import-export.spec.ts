@@ -17,7 +17,7 @@ const upload = (buffer: Buffer, name = "menu.xlsx", mode = "upsert") => ({
 });
 
 test("Excel import previews, validates, detects duplicates and imports; export round-trips", async () => {
-  const api = await apiAs(OWNER_B.email, OWNER_B.password);
+  const api = await apiAs(OWNER_B.phone, OWNER_B.password);
   const tpl = await api.get("/api/dashboard/import/template");
   expect(tpl.status()).toBe(200);
   expect(tpl.headers()["content-type"]).toContain("spreadsheetml");

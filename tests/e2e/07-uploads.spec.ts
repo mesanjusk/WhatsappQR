@@ -5,7 +5,7 @@ import { OWNER_A, anon, apiAs, json } from "./helpers";
 const file = (name: string, mimeType: string, buffer: Buffer) => ({ file: { name, mimeType, buffer }, kind: "item" });
 
 test("image uploads: valid images accepted and re-encoded; fake, oversized and unauthenticated uploads rejected", async () => {
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   const jpg = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#e07a2f" } }).jpeg().toBuffer();
   const ok = await json<{ image: { url: string } }>(await api.post("/api/dashboard/upload", { multipart: file("dish.jpg", "image/jpeg", jpg) }));
   expect(ok.image.url).toMatch(/^\/api\/media\/[a-f0-9]{24}$|^https:\/\/res\.cloudinary\.com\//);

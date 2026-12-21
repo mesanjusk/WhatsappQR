@@ -17,7 +17,7 @@ export const GET = route(async (req) => {
   const { users, restaurants } = await cols();
   const user = await users.findOne({ _id: tok.userId });
   const r = user?.restaurantId ? await restaurants.findOne({ _id: user.restaurantId }, { projection: { name: 1 } }) : null;
-  return { email: user?.email, name: user?.name, restaurant: r?.name ?? null, role: user?.role };
+  return { phone: user?.phone, email: user?.email, name: user?.name, restaurant: r?.name ?? null, role: user?.role };
 });
 
 export const POST = route(async (req) => {

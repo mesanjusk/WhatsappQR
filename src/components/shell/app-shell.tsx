@@ -6,13 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   BarChart3, Building2, CreditCard, FileSpreadsheet, FolderTree, Layers, LayoutDashboard, Menu, Moon, PanelLeftClose, PanelLeftOpen,
-  Palette, QrCode, Receipt, Search, Settings, Star, Store, Sun, Users, UtensilsCrossed, X,
+  Palette, QrCode, Receipt, Search, Settings, ShoppingBag, Star, Store, Sun, Users, UtensilsCrossed, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "./logout-button";
 
-const ICONS = { BarChart3, Building2, CreditCard, FileSpreadsheet, FolderTree, Layers, LayoutDashboard, Palette, QrCode, Receipt, Settings, Star, Store, Users, UtensilsCrossed };
+const ICONS = { BarChart3, Building2, CreditCard, FileSpreadsheet, FolderTree, Layers, LayoutDashboard, Palette, QrCode, Receipt, Settings, ShoppingBag, Star, Store, Users, UtensilsCrossed };
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; exact?: boolean };
 
 export function Brand({ collapsed }: { collapsed?: boolean }) {

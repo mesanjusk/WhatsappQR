@@ -21,7 +21,7 @@ export function SettingsClient({ initial }: { initial: S & { _id?: string; updat
   const [busy, setBusy] = React.useState(false);
   const [demoCount, setDemoCount] = React.useState<number | null>(null);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
-  const [created, setCreated] = React.useState<{ restaurant: string; slug: string; email: string; password: string }[] | null>(null);
+  const [created, setCreated] = React.useState<{ restaurant: string; slug: string; login: string; password: string }[] | null>(null);
   const loadDemo = () => api<{ count: number }>("/api/admin/demo").then((d) => setDemoCount(d.count));
   React.useEffect(() => {
     loadDemo();
@@ -76,8 +76,8 @@ export function SettingsClient({ initial }: { initial: S & { _id?: string; updat
       <Dialog open={!!created} onClose={() => setCreated(null)} title="Demo restaurants created" description="These passwords are shown only once." size="lg">
         {created && (
           <Table>
-            <thead><tr><Th>Restaurant</Th><Th>Login email</Th><Th>Password</Th></tr></thead>
-            <tbody>{created.map((c) => <tr key={c.slug}><Td><a className="text-primary underline" href={`/${c.slug}`} target="_blank" rel="noreferrer">{c.restaurant}</a></Td><Td className="text-xs">{c.email}</Td><Td><code className="text-xs">{c.password}</code></Td></tr>)}</tbody>
+            <thead><tr><Th>Restaurant</Th><Th>Login WhatsApp number</Th><Th>Password</Th></tr></thead>
+            <tbody>{created.map((c) => <tr key={c.slug}><Td><a className="text-primary underline" href={`/${c.slug}`} target="_blank" rel="noreferrer">{c.restaurant}</a></Td><Td className="text-xs">{c.login}</Td><Td><code className="text-xs">{c.password}</code></Td></tr>)}</tbody>
           </Table>
         )}
       </Dialog>

@@ -1,3 +1,4 @@
+import { formatPhone } from "@/lib/phone";
 import type { Metadata } from "next";
 import { AppShell, type NavItem } from "@/components/shell/app-shell";
 import { Providers } from "@/components/providers";
@@ -16,6 +17,7 @@ const NAV: (NavItem & { perm?: StaffPermission; ownerOnly?: boolean })[] = [
   { href: "/dashboard/menu", label: "Menu Items", icon: "UtensilsCrossed" },
   { href: "/dashboard/specials", label: "Today's Specials", icon: "Star" },
   { href: "/dashboard/qr", label: "QR Codes", icon: "QrCode" },
+  { href: "/dashboard/ordering", label: "WhatsApp Ordering", icon: "ShoppingBag", perm: "profile.edit" },
   { href: "/dashboard/appearance", label: "Appearance", icon: "Palette", perm: "appearance.edit" },
   { href: "/dashboard/analytics", label: "Analytics", icon: "BarChart3", perm: "analytics.view" },
   { href: "/dashboard/profile", label: "Restaurant Profile", icon: "Building2" },
@@ -39,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <Providers>
       <AppShell
         nav={nav}
-        user={{ name: t.user.name, email: t.user.email, role: t.user.role === "SUPER_ADMIN" ? "Super Admin" : t.isOwner ? "Owner" : "Staff" }}
+        user={{ name: t.user.name, email: t.user.phone ? formatPhone(t.user.phone) : t.user.email, role: t.user.role === "SUPER_ADMIN" ? "Super Admin" : t.isOwner ? "Owner" : "Staff" }}
         context={<span className="truncate text-sm font-semibold">{t.restaurant.name}</span>}
         banner={banners.length ? <div>{banners}</div> : undefined}
         searchHref="/dashboard/menu"

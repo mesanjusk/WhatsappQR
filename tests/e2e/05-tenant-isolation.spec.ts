@@ -4,8 +4,8 @@ import { OWNER_A, OWNER_B, apiAs, json } from "./helpers";
 type Item = { _id: string; name: string; price: number; restaurantId: string };
 
 test("restaurant B cannot read or change restaurant A's data", async () => {
-  const a = await apiAs(OWNER_A.email, OWNER_A.password);
-  const b = await apiAs(OWNER_B.email, OWNER_B.password);
+  const a = await apiAs(OWNER_A.phone, OWNER_A.password);
+  const b = await apiAs(OWNER_B.phone, OWNER_B.password);
   const aItems = (await json<{ items: Item[] }>(await a.get("/api/dashboard/items"))).items;
   const aCats = (await json<{ items: { _id: string }[] }>(await a.get("/api/dashboard/categories"))).items;
   const aSubs = (await json<{ items: { _id: string }[] }>(await a.get("/api/dashboard/subcategories"))).items;
@@ -61,7 +61,7 @@ test("restaurant B cannot read or change restaurant A's data", async () => {
 
 test("owner cannot open the super admin UI", async ({ page }) => {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(OWNER_B.email);
+  await page.getByLabel("WhatsApp number").fill(OWNER_B.phone);
   await page.getByLabel("Password", { exact: true }).fill(OWNER_B.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

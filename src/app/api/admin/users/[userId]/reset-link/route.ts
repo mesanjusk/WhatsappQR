@@ -18,5 +18,5 @@ export const POST = route<{ params: Promise<{ userId: string }> }>(async (_req, 
   const { link, expiresAt } = await issueToken(target._id, type);
   const emailed = await sendMail(target.email, type === "invite" ? "Your SK QR Menu invitation" : "Reset your SK QR Menu password", `Hello ${target.name},\n\nUse this secure link: ${link}\n\n— S K Digital`);
   await audit(user, type === "invite" ? "user.reinvite" : "user.reset_link", { restaurantId: target.restaurantId, entityId: target._id });
-  return { link, emailed, expiresAt, type };
+  return { link, emailed, expiresAt, type, phone: target.phone };
 });

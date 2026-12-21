@@ -14,5 +14,5 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (_req, ctx)
   const type = u.status === "invited" ? "invite" : "reset";
   const { link, expiresAt } = await issueToken(u._id, type);
   await audit(t.user, `staff.${type}_link`, { restaurantId: t.restaurantId, entityId: u._id });
-  return { link, expiresAt, type };
+  return { link, expiresAt, type, phone: u.phone };
 });

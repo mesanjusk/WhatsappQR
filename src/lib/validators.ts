@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { STAFF_PERMISSIONS } from "./types";
+import { normalizePhone } from "./phone";
 
 const str = (max: number) => z.string().trim().max(max);
 const optStr = (max: number) => z.string().trim().max(max).optional().default("");
@@ -16,6 +17,20 @@ const phone = z
   .regex(/^[+\d\s-]*$/, "Phone number may contain digits, spaces, + and - only")
   .optional()
   .default("");
+export const orderingSchema = z
+  .object({
+    whatsappEnabled: z.boolean(),
+    dineIn: z.boolean(),
+    takeaway: z.boolean(),
+    delivery: z.boolean(),
+    whatsappNumber: phone,
+    minOrderAmount: price.default(0),
+    deliveryCharge: price.default(0),
+    note: optStr(200),
+    acceptWhenClosed: z.boolean().default(false),
+  })
+  .refine((o) => !o.whatsappEnabled || o.dineIn || o.takeaway || o.delivery, { path: ["dineIn"], message: "Choose at least one order type" });
+
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (24-hour) format");
 
 export const imageRef = z
@@ -36,7 +51,25 @@ export const password = z
 
 export const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")).pipe(z.string().max(200));
 
-export const loginSchema = z.object({ email, password: z.string().min(1).max(128) });
+/** WhatsApp number used as a login ID, normalized to digits with country code. */
+export const loginPhone = z
+  .string()
+  .trim()
+  .max(25)
+  .transform((v, ctx) => {
+    const n = normalizePhone(v);
+    if (!n) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid 10-digit WhatsApp number" });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+/** Restaurant users sign in with their WhatsApp number; super admins with their email. */
+export const loginSchema = z
+  .object({ login: z.string().trim().max(200).optional(), email: z.string().trim().max(200).optional(), password: z.string().min(1).max(128) })
+  .transform((v) => ({ login: (v.login || v.email || "").toLowerCase(), password: v.password }))
+  .refine((v) => v.login.length > 0, { path: ["login"], message: "Enter your WhatsApp number" });
 
 const translationsSchema = z
   .object({
@@ -85,6 +118,9 @@ export const adminRestaurantSchema = restaurantProfileSchema.extend({
   slug: z.string().trim().toLowerCase().max(60).optional(),
   status: z.enum(["active", "suspended", "archived"]).optional(),
   expiryBehaviour: z.enum(["unavailable", "keep_visible", "default"]).optional(),
+  /** Owner's login WhatsApp number; when set, an owner invitation is created. */
+  ownerPhone: z.union([loginPhone, z.literal("")]).optional(),
+  /** Optional: the invitation is also emailed when SMTP is configured. */
   ownerEmail: z.union([email, z.literal("")]).optional(),
   planId: z.union([objectId, z.literal("")]).optional(),
   trialDays: z.coerce.number().int().min(0).max(365).optional(),
@@ -178,8 +214,8 @@ export const themeSchema = z.object({
 
 export const staffSchema = z.object({
   name: str(100).min(2, "Name is required"),
-  email,
-  phone,
+  phone: loginPhone,
+  email: z.union([email, z.literal("")]).optional().default(""),
   permissions: z.array(z.enum(STAFF_PERMISSIONS)).default([]),
 });
 

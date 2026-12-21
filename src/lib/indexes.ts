@@ -10,9 +10,10 @@ export async function ensureIndexes(db: Db) {
   const validators: Record<string, object> = {
     users: {
       bsonType: "object",
-      required: ["email", "role", "status", "createdAt"],
+      required: ["role", "status", "createdAt"],
       properties: {
         email: { bsonType: "string" },
+        phone: { bsonType: "string" },
         role: { enum: ["SUPER_ADMIN", "RESTAURANT_OWNER", "RESTAURANT_STAFF"] },
         status: { enum: ["active", "invited", "disabled"] },
       },
@@ -59,9 +60,13 @@ export async function ensureIndexes(db: Db) {
     }
   }
 
+  // Email and WhatsApp number are each unique when present (restaurant users may have no email).
+  const userIndexes = await db.collection("users").indexes().catch(() => []);
+  if (userIndexes.some((i) => i.name === "email_unique" && !i.partialFilterExpression)) await db.collection("users").dropIndex("email_unique");
   await Promise.all([
     db.collection("users").createIndexes([
-      { key: { email: 1 }, name: "email_unique", unique: true },
+      { key: { email: 1 }, name: "email_unique", unique: true, partialFilterExpression: { email: { $gt: "" } } },
+      { key: { phone: 1 }, name: "phone_unique", unique: true, partialFilterExpression: { phone: { $gt: "" } } },
       { key: { restaurantId: 1, role: 1 } },
     ]),
     db.collection("sessions").createIndexes([

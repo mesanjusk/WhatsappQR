@@ -10,7 +10,7 @@ import { rateLimit } from "@/lib/ratelimit";
 
 const schema = z.object({
   slug: z.string().max(60),
-  type: z.enum(["visit", "category", "item"]),
+  type: z.enum(["visit", "category", "item", "order"]),
   t: z.string().max(30).optional().nullable(),
   s: z.string().max(10).optional().nullable(),
   id: z.string().max(24).optional().nullable(),

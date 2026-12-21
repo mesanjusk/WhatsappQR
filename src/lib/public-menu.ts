@@ -5,7 +5,8 @@ import { cols } from "./db";
 import { getSettings } from "./settings";
 import { computeSubscriptionState } from "./subscription-status";
 import { themeOrDefault } from "./themes";
-import type { FoodType, ImageRef, LangCode, OpeningHours, PriceVariant, ThemeSettings, Translations } from "./types";
+import type { FoodType, ImageRef, LangCode, OpeningHours, PriceVariant, RestaurantDoc, ThemeSettings, Translations } from "./types";
+import { enabledOrderTypes, orderingOrDefault, waDigits, type OrderingSettings } from "./ordering";
 
 export interface PublicCategory {
   id: string;
@@ -53,6 +54,8 @@ export interface PublicRestaurant {
   hours: OpeningHours;
   languages: LangCode[];
   defaultLanguage: LangCode;
+  /** WhatsApp ordering, or null when the restaurant has it switched off. */
+  ordering: OrderingSettings | null;
 }
 export interface PublicMenu {
   restaurant: PublicRestaurant;
@@ -67,6 +70,14 @@ export type MenuLookup =
   | { kind: "unavailable"; restaurant: Pick<PublicRestaurant, "name" | "logo" | "mobile" | "whatsapp" | "slug"> }
   | { kind: "redirect"; slug: string }
   | { kind: "not_found" };
+
+/** Ordering is offered only when switched on and a WhatsApp number is available. */
+function publicOrdering(o: RestaurantDoc["ordering"], restaurantWhatsapp: string): OrderingSettings | null {
+  const s = orderingOrDefault(o);
+  const number = s.whatsappNumber || restaurantWhatsapp;
+  if (!s.whatsappEnabled || !waDigits(number) || !enabledOrderTypes(s).length) return null;
+  return { ...s, whatsappNumber: number };
+}
 
 export const menuTag = (slug: string) => `menu-slug:${slug}`;
 
@@ -94,6 +105,7 @@ export async function loadMenuData(restaurantId: ObjectId, opts: { includeHidden
       id: r._id.toHexString(), name: r.name, slug: r.slug, description: r.description, type: r.type, logo: r.logo, cover: r.cover,
       address: r.address, city: r.city, state: r.state, pincode: r.pincode, mapsUrl: r.mapsUrl, mobile: r.mobile, whatsapp: r.whatsapp,
       hours: r.hours, languages: r.languages?.length ? r.languages : ["en"], defaultLanguage: r.defaultLanguage || "en",
+      ordering: publicOrdering(r.ordering, r.whatsapp),
     },
     theme: themeOrDefault(theme ? stripTheme(theme) : null),
     tables: Object.fromEntries(tables.filter((q) => q.tableCode).map((q) => [q.tableCode!, q.label])),

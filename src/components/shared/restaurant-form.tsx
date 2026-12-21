@@ -13,7 +13,7 @@ export interface RestaurantFormValues {
   hours: { open: string; close: string; closedDays: number[]; note: string };
   languages: LangCode[]; defaultLanguage: LangCode;
   slug?: string; status?: "active" | "suspended" | "archived"; expiryBehaviour?: "unavailable" | "keep_visible" | "default";
-  ownerEmail?: string; planId?: string; trialDays?: number;
+  ownerPhone?: string; ownerEmail?: string; planId?: string; trialDays?: number;
 }
 
 export const emptyRestaurant: RestaurantFormValues = {
@@ -141,7 +141,10 @@ export function RestaurantForm({
           </Field>
           {mode === "admin-create" && (
             <>
-              <Field label="Owner login email" hint="An invitation link will be created for the owner."><Input type="email" value={v.ownerEmail ?? ""} onChange={(e) => set("ownerEmail", e.target.value)} /></Field>
+              <Field label="Owner's login WhatsApp number" hint="The owner signs in with this number. An invitation link is created to send on WhatsApp.">
+                <Input type="tel" inputMode="tel" value={v.ownerPhone ?? ""} onChange={(e) => set("ownerPhone", e.target.value)} placeholder={v.whatsapp || "98765 43210"} />
+              </Field>
+              <Field label="Owner email (optional)" hint="Only used to also email the invitation"><Input type="email" value={v.ownerEmail ?? ""} onChange={(e) => set("ownerEmail", e.target.value)} /></Field>
               <Field label="Plan">
                 <Select value={v.planId ?? ""} onChange={(e) => set("planId", e.target.value)}>
                   <option value="">No plan (default limits)</option>
@@ -163,8 +166,8 @@ export function RestaurantForm({
 
 /** Strips fields the API should not receive for a given mode. */
 export function restaurantPayload(v: RestaurantFormValues, mode: "admin-create" | "admin-edit" | "owner") {
-  const { slug, status, expiryBehaviour, ownerEmail, planId, trialDays, ...profile } = v;
+  const { slug, status, expiryBehaviour, ownerPhone, ownerEmail, planId, trialDays, ...profile } = v;
   if (mode === "owner") return profile;
   if (mode === "admin-edit") return { ...profile, slug: slug || undefined, status, expiryBehaviour };
-  return { ...profile, slug: slug || undefined, expiryBehaviour, ownerEmail: ownerEmail || "", planId: planId || "", trialDays };
+  return { ...profile, slug: slug || undefined, expiryBehaviour, ownerPhone: ownerPhone || "", ownerEmail: ownerEmail || "", planId: planId || "", trialDays };
 }

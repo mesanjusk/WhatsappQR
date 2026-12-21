@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { OWNER_A, apiAs, json, uiLogin } from "./helpers";
 
 test("owner adds categories, subcategories and dishes (with variants), edits and deletes", async ({ page }) => {
-  await uiLogin(page, OWNER_A.email, OWNER_A.password);
+  await uiLogin(page, OWNER_A.phone, OWNER_A.password);
   await expect(page).toHaveURL(/\/dashboard$/);
 
   // Categories
@@ -68,7 +68,7 @@ test("owner adds categories, subcategories and dishes (with variants), edits and
   await dialog.getByRole("button", { name: "Save dish" }).click();
   await expect(page.getByText("₹280")).toBeVisible();
 
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   const { items } = await json<{ items: { name: string; price: number; variants: { name: string; price: number }[] }[] }>(await api.get("/api/dashboard/items"));
   expect(items.map((i) => i.name).sort()).toEqual(["Dal Tadka", "Paneer Tikka"]);
   expect(items.find((i) => i.name === "Paneer Tikka")!.price).toBe(280);
@@ -79,7 +79,7 @@ test("owner adds categories, subcategories and dishes (with variants), edits and
 });
 
 test("prices are validated server-side (no negatives, discount below price)", async () => {
-  const api = await apiAs(OWNER_A.email, OWNER_A.password);
+  const api = await apiAs(OWNER_A.phone, OWNER_A.password);
   const { items: cats } = await json<{ items: { _id: string }[] }>(await api.get("/api/dashboard/categories"));
   const base = { name: "Bad", categoryId: cats[0]._id };
   expect((await api.post("/api/dashboard/items", { data: { ...base, price: -5 } })).status()).toBe(400);

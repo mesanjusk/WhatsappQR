@@ -31,7 +31,7 @@ export const POST = route(async (req) => {
   if ((await users.countDocuments({ role: "SUPER_ADMIN" }, { limit: 1 })) > 0) throw new HttpError(409, "A super admin already exists. Setup is closed.");
   const now = new Date();
   const user = {
-    _id: new ObjectId(), email: data.email, name: data.name, passwordHash: await hashPassword(data.password), role: "SUPER_ADMIN" as const,
+    _id: new ObjectId(), email: data.email, phone: "", name: data.name, passwordHash: await hashPassword(data.password), role: "SUPER_ADMIN" as const,
     restaurantId: null, permissions: [], status: "active" as const, sessionVersion: 1, createdAt: now, updatedAt: now, deletedAt: null,
   };
   await users.insertOne(user);

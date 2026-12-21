@@ -2,13 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Clock, Flame, Info, MapPin, MessageCircle, Phone, Search, Sparkles, Star, X, ChevronDown, ChefHat } from "lucide-react";
+import { Clock, Flame, Info, MapPin, MessageCircle, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
 import { formatINR, imgUrl, isOpenNow, to12h } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FoodMark } from "./food-mark";
+import { lineKey, MAX_QTY, resolveCart, cartCount, cartSubtotal, type CartLine } from "@/lib/ordering";
+import { CartSheet } from "./cart-sheet";
+import { QtyControl, Sheet, track } from "./menu-parts";
 import { menuFontVars } from "./menu-fonts";
 
 const FONT_VAR: Record<string, string> = { modern: "var(--mf-modern)", elegant: "var(--mf-elegant)", friendly: "var(--mf-friendly)", classic: "var(--mf-classic)" };
@@ -19,16 +22,6 @@ function mix(hex: string, other: string, amount: number) {
   const ch = (n: number, s: number) => (n >> s) & 255;
   const m = (s: number) => Math.round(ch(a, s) * (1 - amount) + ch(b, s) * amount);
   return `#${[m(16), m(8), m(0)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function track(slug: string, type: "visit" | "category" | "item", extra: Record<string, string | null | undefined> = {}) {
-  try {
-    const payload = JSON.stringify({ slug, type, ...extra });
-    if (navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }));
-    else fetch("/api/track", { method: "POST", body: payload, headers: { "Content-Type": "application/json" }, keepalive: true });
-  } catch {
-    /* analytics must never break the menu */
-  }
 }
 
 function Price({ item, layout }: { item: Pick<PublicItem, "price" | "discountPrice" | "variants">; layout: MenuLayout }) {
@@ -83,17 +76,22 @@ function Tags({ item, lang }: { item: PublicItem; lang: LangCode }) {
   );
 }
 
-function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen }: {
-  item: PublicItem; lang: LangCode; layout: MenuLayout; showImages: boolean; showDescriptions: boolean; onOpen: (i: PublicItem) => void;
+/** Quantity of an item in the cart, and how to change it (null when ordering is off). */
+export type OrderControl = { qty: number; onAdd: () => void; onInc: () => void; onDec: () => void; hasOptions: boolean } | null;
+
+function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, order }: {
+  item: PublicItem; lang: LangCode; layout: MenuLayout; showImages: boolean; showDescriptions: boolean; onOpen: (i: PublicItem) => void; order: OrderControl;
 }) {
   const name = tr(item.name, item.translations, lang);
+  const control = order && item.isAvailable ? <QtyControl {...order} lang={lang} itemName={name} /> : null;
   const desc = tr(item.description, item.translations, lang, "description");
   const img = showImages && item.image?.url;
   const dim = !item.isAvailable ? "opacity-55" : "";
 
   if (layout === "classic" || layout === "minimal") {
     return (
-      <button type="button" onClick={() => onOpen(item)} className={cn("block w-full cursor-pointer py-3 text-left", dim, layout === "minimal" && "border-b border-[var(--m-border)] py-2.5")}>
+      <div className={cn("flex items-center gap-3", layout === "minimal" && "border-b border-[var(--m-border)]")}>
+      <button type="button" onClick={() => onOpen(item)} className={cn("block min-w-0 flex-1 cursor-pointer py-3 text-left", dim, layout === "minimal" && "py-2.5")}>
         <div className="flex items-baseline gap-2">
           <FoodMark type={item.foodType} size={13} />
           <span className="font-semibold">{name}</span>
@@ -105,18 +103,15 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen }: {
         {showDescriptions && desc && <p className="mt-0.5 pl-5 text-sm opacity-70">{desc}</p>}
         <div className="mt-1 pl-5"><Tags item={item} lang={lang} /></div>
       </button>
+      {control && <div className="shrink-0">{control}</div>}
+      </div>
     );
   }
 
   // cards, dark, traditional: photo cards
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(item)}
-      className={cn("flex w-full cursor-pointer gap-3 rounded-2xl p-3 text-left shadow-sm transition active:scale-[0.99]", dim)}
-      style={{ background: "var(--m-card)", border: "1px solid var(--m-border)" }}
-    >
-      <div className="min-w-0 flex-1">
+    <div className="flex w-full gap-3 rounded-2xl p-3 shadow-sm" style={{ background: "var(--m-card)", border: "1px solid var(--m-border)" }}>
+      <button type="button" onClick={() => onOpen(item)} className={cn("min-w-0 flex-1 cursor-pointer text-left transition active:opacity-80", dim)}>
         <div className="flex items-center gap-2">
           <FoodMark type={item.foodType} size={14} />
           <Tags item={item} lang={lang} />
@@ -124,13 +119,18 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen }: {
         <h3 className="mt-1 font-semibold leading-snug" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
         <div className="mt-1"><Price item={item} layout={layout} /></div>
         {showDescriptions && desc && <p className="mt-1 line-clamp-2 text-sm opacity-70">{desc}</p>}
-      </div>
-      {img && (
-        <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-black/5 sm:size-28">
-          <img src={imgUrl(item.image!.url, 240)} alt={name} width={112} height={112} loading="lazy" decoding="async" className="size-full object-cover" />
+      </button>
+      {(img || control) && (
+        <div className={cn("flex shrink-0 flex-col items-center", !img && "justify-end")}>
+          {img && (
+            <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("relative size-24 cursor-pointer overflow-hidden rounded-xl bg-black/5 sm:size-28", dim)}>
+              <img src={imgUrl(item.image!.url, 240)} alt="" width={112} height={112} loading="lazy" decoding="async" className="size-full object-cover" />
+            </button>
+          )}
+          {control && <div className={cn("relative", img && "-mt-5")}>{control}</div>}
         </div>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -152,6 +152,37 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
   const [showInfo, setShowInfo] = React.useState(false);
   const navRef = React.useRef<HTMLDivElement>(null);
+  const ordering = r.ordering;
+  const [cart, setCart] = React.useState<CartLine[]>([]);
+  const [showCart, setShowCart] = React.useState(false);
+  const cartKey = `skqr-cart-${r.slug}`;
+  React.useEffect(() => {
+    if (!ordering || preview) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(cartKey) || "[]") as CartLine[];
+      // Restore this tab's cart after a reload (client-only storage).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (Array.isArray(saved) && saved.length) setCart(saved);
+    } catch {
+      /* ignore a corrupt cart */
+    }
+  }, [cartKey, ordering, preview]);
+  const updateCart = (fn: (prev: CartLine[]) => CartLine[]) =>
+    setCart((prev) => {
+      const next = fn(prev).filter((l) => l.qty > 0);
+      if (!preview) sessionStorage.setItem(cartKey, JSON.stringify(next));
+      return next;
+    });
+  const qtyOf = (itemId: string, variant: string | null) => cart.find((l) => lineKey(l.itemId, l.variant) === lineKey(itemId, variant))?.qty ?? 0;
+  const setQty = (itemId: string, variant: string | null, qty: number) =>
+    updateCart((prev) => {
+      const k = lineKey(itemId, variant);
+      const q = Math.max(0, Math.min(MAX_QTY, qty));
+      return prev.some((l) => lineKey(l.itemId, l.variant) === k) ? prev.map((l) => (lineKey(l.itemId, l.variant) === k ? { ...l, qty: q } : l)) : [...prev, { itemId, variant, qty: q }];
+    });
+  const resolved = ordering ? resolveCart(cart, menu.items) : [];
+  const count = cartCount(resolved);
+  const subtotal = cartSubtotal(resolved);
 
   React.useEffect(() => {
     if (preview) return;
@@ -228,6 +259,15 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
     setOpenItem(i);
     if (!preview) track(r.slug, "item", { id: i.id, t: tableCode });
   };
+  const orderFor = (i: PublicItem): OrderControl => {
+    if (!ordering) return null;
+    if (i.variants.length) {
+      const qty = cart.filter((l) => l.itemId === i.id).reduce((n, l) => n + l.qty, 0);
+      return { qty, hasOptions: true, onAdd: () => open(i), onInc: () => open(i), onDec: () => open(i) };
+    }
+    const qty = qtyOf(i.id, null);
+    return { qty, hasOptions: false, onAdd: () => setQty(i.id, null, 1), onInc: () => setQty(i.id, null, qty + 1), onDec: () => setQty(i.id, null, qty - 1) };
+  };
 
   const telHref = r.mobile ? `tel:${r.mobile.replace(/[^\d+]/g, "")}` : null;
   const waNumber = r.whatsapp.replace(/\D/g, "");
@@ -282,7 +322,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   );
 
   return (
-    <div className={cn(menuFontVars, "min-h-dvh pb-10", layout === "traditional" && "trad-border")} style={vars}>
+    <div className={cn(menuFontVars, "min-h-dvh", count > 0 ? "pb-28" : "pb-10", layout === "traditional" && "trad-border")} style={vars}>
       {layout === "traditional" && (
         <div aria-hidden className="h-3 w-full" style={{ background: `repeating-linear-gradient(45deg, ${theme.primaryColor} 0 10px, ${theme.secondaryColor} 10px 20px)` }} />
       )}
@@ -388,7 +428,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const desc = tr(c.description, c.translations, lang, "description");
           const list = (items: PublicItem[]) => (
             <div className={cn(layout === "classic" || layout === "minimal" ? "" : "grid gap-3", (layout === "cards" || layout === "dark" || layout === "traditional") && !narrow && "md:grid-cols-2")}>
-              {items.map((i) => <ItemRow key={i.id} item={i} lang={lang} layout={layout} showImages={showImages} showDescriptions={theme.showDescriptions} onOpen={open} />)}
+              {items.map((i) => <ItemRow key={i.id} item={i} lang={lang} layout={layout} showImages={showImages} showDescriptions={theme.showDescriptions} onOpen={open} order={orderFor(i)} />)}
             </div>
           );
           return (
@@ -442,7 +482,40 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
         </footer>
       </main>
 
-      {openItem && <ItemSheet item={openItem} lang={lang} showImages={showImages} onClose={() => setOpenItem(null)} />}
+      {openItem && <ItemSheet item={openItem} lang={lang} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
+      {ordering && count > 0 && !showCart && (
+        <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          <button
+            type="button"
+            onClick={() => setShowCart(true)}
+            className="mx-auto flex h-14 w-full max-w-3xl cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 text-left text-white shadow-2xl active:scale-[0.99]"
+            style={{ background: "var(--m-primary)" }}
+          >
+            <span className="flex items-center gap-3">
+              <span className="relative"><ShoppingBag className="size-6" /><span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold" style={{ color: "var(--m-primary)" }}>{count}</span></span>
+              <span className="leading-tight"><span className="block text-xs opacity-85">{count} {ui(lang, "items")}</span><b className="text-base">{formatINR(subtotal)}</b></span>
+            </span>
+            <span className="flex items-center gap-1 font-semibold">{ui(lang, "viewOrder")}<ChevronRight className="size-5" /></span>
+          </button>
+        </div>
+      )}
+      {ordering && showCart && (
+        <CartSheet
+          restaurantName={r.name}
+          slug={r.slug}
+          settings={ordering}
+          lines={resolved}
+          items={menu.items}
+          lang={lang}
+          tableLabel={tableLabel ?? null}
+          tableCode={tableCode ?? null}
+          openNow={openNow}
+          preview={preview}
+          onQty={setQty}
+          onClear={() => updateCart(() => [])}
+          onClose={() => setShowCart(false)}
+        />
+      )}
       {showInfo && (
         <Sheet onClose={() => setShowInfo(false)} label={r.name}>
           <h2 className="text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h2>
@@ -467,36 +540,50 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   );
 }
 
-function Sheet({ children, onClose, label }: { children: React.ReactNode; onClose: () => void; label: string }) {
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label}>
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl" style={{ background: "var(--m-bg)", color: "var(--m-text)" }}>
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 flex size-9 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white">
-          <X className="size-4" />
-        </button>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function ItemSheet({ item, lang, showImages, onClose }: { item: PublicItem; lang: LangCode; showImages: boolean; onClose: () => void }) {
+function ItemSheet({ item, lang, showImages, onClose, ordering, qtyOf, setQty }: {
+  item: PublicItem; lang: LangCode; showImages: boolean; onClose: () => void; ordering: boolean;
+  qtyOf: (id: string, variant: string | null) => number; setQty: (id: string, variant: string | null, qty: number) => void;
+}) {
   const name = tr(item.name, item.translations, lang);
   const desc = tr(item.description, item.translations, lang, "description");
+  const canOrder = ordering && item.isAvailable;
+  const options = item.variants.length ? item.variants.map((v) => ({ key: v.name as string | null, label: v.name, price: v.discountPrice ?? v.price, was: v.discountPrice != null ? v.price : null })) : [{ key: null as string | null, label: "", price: item.discountPrice ?? item.price, was: item.discountPrice != null ? item.price : null }];
+  const inCart = options.reduce((n, o) => n + qtyOf(item.id, o.key), 0);
   return (
-    <Sheet onClose={onClose} label={name}>
-      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 900)} alt={name} className="-mx-5 -mt-5 mb-4 h-56 w-[calc(100%+2.5rem)] max-w-none object-cover" />}
+    <Sheet
+      onClose={onClose}
+      label={name}
+      footer={canOrder && inCart > 0 ? (
+        <button type="button" onClick={onClose} className="h-12 w-full cursor-pointer rounded-xl font-semibold text-white" style={{ background: "var(--m-primary)" }}>
+          {ui(lang, "done")} · {inCart} {ui(lang, "inCart")}
+        </button>
+      ) : undefined}
+    >
+      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 900)} alt={name} className="-mx-5 -mt-5 mb-4 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video" />}
       <div className="flex items-center gap-2"><FoodMark type={item.foodType} /><Tags item={item} lang={lang} /></div>
       <h2 className="mt-2 text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h2>
       {lang !== "en" && name !== item.name && <p className="text-sm opacity-60">{item.name}</p>}
-      <div className="mt-2 text-lg"><Price item={item} layout="cards" /></div>
+      {!canOrder && <div className="mt-2 text-lg"><Price item={item} layout="cards" /></div>}
       {desc && <p className="mt-3 text-sm leading-relaxed opacity-80">{desc}</p>}
+      {canOrder && (
+        <ul className="mt-4 divide-y rounded-2xl border" style={{ borderColor: "var(--m-border)", background: "var(--m-card)" }}>
+          {options.map((o) => {
+            const qty = qtyOf(item.id, o.key);
+            return (
+              <li key={o.key ?? "_"} className="flex items-center justify-between gap-3 px-4 py-3" style={{ borderColor: "var(--m-border)" }}>
+                <div>
+                  {o.label && <div className="font-semibold">{o.label}</div>}
+                  <div className={cn(o.label ? "text-sm" : "text-lg font-semibold")}>
+                    {o.was != null && <s className="mr-1 opacity-50">{formatINR(o.was)}</s>}
+                    <span style={o.was != null ? { color: "var(--m-primary)" } : undefined}>{formatINR(o.price)}</span>
+                  </div>
+                </div>
+                <QtyControl qty={qty} lang={lang} size="lg" itemName={o.label ? `${name} ${o.label}` : name} onAdd={() => setQty(item.id, o.key, 1)} onInc={() => setQty(item.id, o.key, qty + 1)} onDec={() => setQty(item.id, o.key, qty - 1)} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {(item.dietary.length > 0 || item.allergens.length > 0) && (
         <div className="mt-4 space-y-1 text-sm">
           {item.dietary.length > 0 && <p><b>Dietary:</b> {item.dietary.join(", ")}</p>}

@@ -15,7 +15,8 @@ import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/form";
 import { Badge, EmptyState, Skeleton, Table, Tabs, Td, Th } from "@/components/ui/misc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
-import { CopyLink } from "@/components/ui/copy-link";
+import { InviteShare } from "@/components/shared/invite-share";
+import { formatPhone } from "@/lib/phone";
 import { RestaurantForm, restaurantPayload, type RestaurantFormValues } from "@/components/shared/restaurant-form";
 import { statusTone, subTone } from "../restaurants-client";
 
@@ -151,7 +152,7 @@ type U = ReturnType<typeof plain<UserDoc>>;
 function UsersTab({ restaurantId }: { restaurantId: string }) {
   const [users, setUsers] = React.useState<U[] | null>(null);
   const [inviting, setInviting] = React.useState(false);
-  const [link, setLink] = React.useState<{ link: string; emailed: boolean } | null>(null);
+  const [link, setLink] = React.useState<{ link: string; emailed: boolean; phone?: string; type?: string } | null>(null);
   const load = React.useCallback(() => api<{ users: U[] }>(`/api/admin/restaurants/${restaurantId}`).then((d) => setUsers(d.users)), [restaurantId]);
   React.useEffect(() => {
     load();
@@ -167,64 +168,61 @@ function UsersTab({ restaurantId }: { restaurantId: string }) {
   };
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <div><CardTitle>Restaurant users</CardTitle><CardDescription>Owners have full access; staff have limited permissions.</CardDescription></div>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+        <div><CardTitle>Restaurant users</CardTitle><CardDescription>Users sign in with their WhatsApp number. Owners have full access; staff have limited permissions.</CardDescription></div>
         <Button onClick={() => setInviting(true)}><Plus /> Invite user</Button>
       </CardHeader>
       <CardContent>
         {!users ? <Skeleton className="h-32" /> : users.length === 0 ? <EmptyState title="No users yet" description="Invite the restaurant owner to give them access." /> : (
-          <Table>
-            <thead><tr><Th>Name</Th><Th>Role</Th><Th>Status</Th><Th>Last login</Th><Th className="text-right">Actions</Th></tr></thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u._id}>
-                  <Td><div className="font-medium">{u.name}</div><div className="text-xs text-muted-foreground">{u.email}</div></Td>
-                  <Td>{u.role === "RESTAURANT_OWNER" ? "Owner" : "Staff"}</Td>
-                  <Td><Badge tone={u.status === "active" ? "success" : u.status === "invited" ? "info" : "default"} className="capitalize">{u.status}</Badge></Td>
-                  <Td>{formatDateTime(u.lastLoginAt)}</Td>
-                  <Td className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="outline" onClick={async () => { try { setLink(await api(`/api/admin/users/${u._id}/reset-link`, { method: "POST" })); } catch (e) { toast.error((e as Error).message); } }}>
-                        {u.status === "invited" ? <Mail /> : <KeyRound />} {u.status === "invited" ? "Invite link" : "Reset link"}
-                      </Button>
-                      {u.status === "active" && <Button size="sm" variant="ghost" onClick={() => act(() => api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { status: "disabled" } }), "User disabled")}><UserX /> Disable</Button>}
-                      {u.status === "disabled" && <Button size="sm" variant="ghost" onClick={() => act(() => api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { status: "active" } }), "User enabled")}><UserCheck /> Enable</Button>}
-                      <Button size="icon-sm" variant="ghost" aria-label="Remove user" onClick={() => confirm(`Remove ${u.email}?`) && act(() => api(`/api/admin/users/${u._id}`, { method: "DELETE" }), "User removed")}><Trash2 /></Button>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <ul className="divide-y rounded-xl border">
+            {users.map((u) => (
+              <li key={u._id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{u.name}</span>
+                    <Badge tone={u.role === "RESTAURANT_OWNER" ? "primary" : "default"}>{u.role === "RESTAURANT_OWNER" ? "Owner" : "Staff"}</Badge>
+                    <Badge tone={u.status === "active" ? "success" : u.status === "invited" ? "info" : "default"} className="capitalize">{u.status}</Badge>
+                  </div>
+                  <div className="mt-0.5 text-sm text-muted-foreground">{u.phone ? formatPhone(u.phone) : u.email}{u.phone && u.email ? ` · ${u.email}` : ""}</div>
+                  <div className="text-xs text-muted-foreground">Last login: {formatDateTime(u.lastLoginAt)}</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={async () => { try { setLink(await api(`/api/admin/users/${u._id}/reset-link`, { method: "POST" })); } catch (e) { toast.error((e as Error).message); } }}>
+                    {u.status === "invited" ? <Mail /> : <KeyRound />} {u.status === "invited" ? "Invite link" : "Password link"}
+                  </Button>
+                  {u.status === "active" && <Button size="sm" variant="ghost" onClick={() => act(() => api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { status: "disabled" } }), "User disabled")}><UserX /> Disable</Button>}
+                  {u.status === "disabled" && <Button size="sm" variant="ghost" onClick={() => act(() => api(`/api/admin/users/${u._id}`, { method: "PATCH", body: { status: "active" } }), "User enabled")}><UserCheck /> Enable</Button>}
+                  <Button size="icon-sm" variant="ghost" aria-label="Remove user" onClick={() => confirm(`Remove ${u.name}?`) && act(() => api(`/api/admin/users/${u._id}`, { method: "DELETE" }), "User removed")}><Trash2 /></Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
-      <InviteDialog open={inviting} onClose={() => setInviting(false)} restaurantId={restaurantId} onDone={(l) => { setInviting(false); setLink(l); load(); }} />
-      <Dialog open={!!link} onClose={() => setLink(null)} title="Secure link created">
-        {link && (
-          <div className="space-y-3 text-sm">
-            <p>{link.emailed ? "We emailed this link to the user." : "Email is not configured – share this single-use link securely with the user."}</p>
-            <CopyLink value={link.link} />
-          </div>
-        )}
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} restaurantId={restaurantId} onDone={(l) => { setInviting(false); setLink({ ...l, type: "invite" }); load(); }} />
+      <Dialog open={!!link} onClose={() => setLink(null)} title={link?.type === "reset" ? "Password reset link" : "Invitation link"}>
+        {link && <InviteShare link={link.link} phone={link.phone} emailed={link.emailed} kind={link.type === "reset" ? "reset" : "invite"} />}
       </Dialog>
     </Card>
   );
 }
 
-function InviteDialog({ open, onClose, restaurantId, onDone }: { open: boolean; onClose: () => void; restaurantId: string; onDone: (l: { link: string; emailed: boolean }) => void }) {
-  const [v, setV] = React.useState({ name: "", email: "", role: "RESTAURANT_OWNER" });
+function InviteDialog({ open, onClose, restaurantId, onDone }: { open: boolean; onClose: () => void; restaurantId: string; onDone: (l: { link: string; emailed: boolean; phone: string }) => void }) {
+  const empty = { name: "", phone: "", email: "", role: "RESTAURANT_OWNER" };
+  const [v, setV] = React.useState(empty);
   const [busy, setBusy] = React.useState(false);
   return (
     <Dialog open={open} onClose={onClose} title="Invite user" footer={<Button loading={busy} onClick={async () => {
       setBusy(true);
       try {
         onDone(await api(`/api/admin/restaurants/${restaurantId}/users`, { body: v }));
-        setV({ name: "", email: "", role: "RESTAURANT_OWNER" });
+        setV(empty);
       } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
     }}>Create invitation</Button>}>
       <div className="space-y-4">
         <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
-        <Field label="Email"><Input type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
+        <Field label="WhatsApp number (login)" hint="The user signs in with this number"><Input type="tel" inputMode="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} placeholder="98765 43210" /></Field>
+        <Field label="Email (optional)"><Input type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
         <Field label="Role"><Select value={v.role} onChange={(e) => setV({ ...v, role: e.target.value })}><option value="RESTAURANT_OWNER">Owner</option><option value="RESTAURANT_STAFF">Staff</option></Select></Field>
       </div>
     </Dialog>

@@ -5,7 +5,7 @@ import { env } from "./env";
 /** Sends an email when SMTP is configured. Returns false when email is not configured. */
 export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
   const smtp = env.smtp;
-  if (!smtp) return false;
+  if (!smtp || !to) return false;
   try {
     const transport = nodemailer.createTransport({
       host: smtp.host,

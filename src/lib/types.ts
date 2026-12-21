@@ -1,3 +1,4 @@
+import type { OrderingSettings } from "./ordering";
 import type { ObjectId } from "mongodb";
 
 export type Role = "SUPER_ADMIN" | "RESTAURANT_OWNER" | "RESTAURANT_STAFF";
@@ -31,9 +32,13 @@ export interface Timestamps {
 
 export interface UserDoc extends Timestamps {
   _id: ObjectId;
-  email: string; // normalized lowercase
+  /** Lowercase email; "" for restaurant users who only have a WhatsApp number. Super admins log in with this. */
+  email: string;
   name: string;
-  phone?: string;
+  /** Login WhatsApp number of restaurant owners/staff, normalized digits with country code (e.g. "919876543210"); "" if none. */
+  phone: string;
+  /** Login number kept for the record after the user was removed. */
+  deletedPhone?: string;
   passwordHash: string | null;
   role: Role;
   restaurantId: ObjectId | null;
@@ -100,6 +105,8 @@ export interface RestaurantDoc extends Timestamps {
   languages: LangCode[];
   defaultLanguage: LangCode;
   expiryBehaviour: "unavailable" | "keep_visible" | "default";
+  /** WhatsApp ordering settings (missing = ordering off). */
+  ordering?: Partial<OrderingSettings>;
   isDemo?: boolean;
 }
 
@@ -245,7 +252,7 @@ export interface PaymentDoc {
 export interface ScanEventDoc {
   _id: ObjectId;
   restaurantId: ObjectId;
-  type: "visit" | "category" | "item";
+  type: "visit" | "category" | "item" | "order";
   source: "qr" | "table" | "direct";
   tableCode: string | null;
   categoryId: ObjectId | null;

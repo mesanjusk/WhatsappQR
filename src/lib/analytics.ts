@@ -57,7 +57,7 @@ export async function getAnalytics(restaurantId: ObjectId | null, range: Range) 
   const match: Record<string, unknown> = { day: { $gte: range.from, $lte: range.to } };
   if (restaurantId) match.restaurantId = restaurantId;
 
-  const [byDay, devices, sources, tables, topCats, topItems, topRestaurants] = await Promise.all([
+  const [byDay, devices, sources, tables, topCats, topItems, topRestaurants, orders] = await Promise.all([
     scanAnalytics
       .aggregate<{ _id: string; visits: number; unique: number }>([
         { $match: { ...match, type: "visit" } },
@@ -103,6 +103,7 @@ export async function getAnalytics(restaurantId: ObjectId | null, range: Range) 
             { $limit: 10 },
           ])
           .toArray(),
+    scanAnalytics.countDocuments({ ...match, type: "order" }),
   ]);
 
   const [catDocs, itemDocs, restDocs] = await Promise.all([
@@ -126,7 +127,7 @@ export async function getAnalytics(restaurantId: ObjectId | null, range: Range) 
 
   return {
     range,
-    totals: { visits: totalVisits, estimatedUnique: uniqueTotal, qr: sources.find((s) => s._id === "qr")?.count ?? 0, table: sources.find((s) => s._id === "table")?.count ?? 0, direct: sources.find((s) => s._id === "direct")?.count ?? 0 },
+    totals: { visits: totalVisits, estimatedUnique: uniqueTotal, qr: sources.find((s) => s._id === "qr")?.count ?? 0, table: sources.find((s) => s._id === "table")?.count ?? 0, direct: sources.find((s) => s._id === "direct")?.count ?? 0, whatsappOrders: orders },
     daily,
     weekly: [...weeklyMap].map(([week, visits]) => ({ week, visits })),
     monthly: [...monthlyMap].map(([month, visits]) => ({ month, visits })),

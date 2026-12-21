@@ -90,18 +90,25 @@ export async function createRestaurant(
 
 /** Creates (or re-invites) a user for a restaurant and returns the invitation link. */
 export async function inviteUser(opts: {
-  email: string;
+  /** Login WhatsApp number, normalized (see normalizePhone). */
+  phone: string;
+  /** Optional: the invitation is also emailed when SMTP is configured. */
+  email?: string;
   name: string;
-  phone?: string;
   role: "RESTAURANT_OWNER" | "RESTAURANT_STAFF";
   restaurantId: ObjectId;
   permissions?: UserDoc["permissions"];
   isDemo?: boolean;
 }) {
   const { users, restaurants } = await cols();
-  const existing = await users.findOne({ email: opts.email });
+  const email = (opts.email || "").toLowerCase();
+  const existing = await users.findOne({ phone: opts.phone });
   if (existing && !existing.deletedAt && (!existing.restaurantId || !existing.restaurantId.equals(opts.restaurantId))) {
-    throw conflict("This email is already registered with another account");
+    throw conflict("This WhatsApp number is already registered with another account");
+  }
+  if (email) {
+    const byEmail = await users.findOne({ email, deletedAt: null });
+    if (byEmail && !(existing && byEmail._id.equals(existing._id))) throw conflict("This email is already used by another account");
   }
   const now = new Date();
   let userId: ObjectId;
@@ -109,22 +116,22 @@ export async function inviteUser(opts: {
     userId = existing._id;
     await users.updateOne(
       { _id: existing._id },
-      { $set: { name: opts.name, role: opts.role, permissions: opts.permissions ?? [], restaurantId: opts.restaurantId, deletedAt: null, updatedAt: now, ...(existing.status === "disabled" || existing.deletedAt ? { status: "invited" } : {}) } },
+      { $set: { name: opts.name, role: opts.role, permissions: opts.permissions ?? [], restaurantId: opts.restaurantId, deletedAt: null, updatedAt: now, ...(email ? { email } : {}), ...(existing.status === "disabled" || existing.deletedAt ? { status: "invited" } : {}) } },
     );
   } else {
     userId = new ObjectId();
     await users.insertOne({
-      _id: userId, email: opts.email, name: opts.name, phone: opts.phone ?? "", passwordHash: null, role: opts.role, restaurantId: opts.restaurantId,
+      _id: userId, email, name: opts.name, phone: opts.phone, passwordHash: null, role: opts.role, restaurantId: opts.restaurantId,
       permissions: opts.permissions ?? [], status: "invited", sessionVersion: 1, createdAt: now, updatedAt: now, deletedAt: null,
       ...(opts.isDemo ? { isDemo: true } : {}),
     });
   }
   const { link, expiresAt } = await issueToken(userId, "invite");
   const r = await restaurants.findOne({ _id: opts.restaurantId }, { projection: { name: 1 } });
-  const emailed = await sendMail(
-    opts.email,
+  const emailed = email && await sendMail(
+    email,
     `You're invited to manage ${r?.name ?? "your restaurant"} on SK QR Menu`,
     `Hello ${opts.name},\n\nYou have been invited to manage the digital menu of ${r?.name}.\nSet your password using this secure link (valid for 7 days):\n${link}\n\n— S K Digital – Mahi Creation`,
   );
-  return { userId, link, expiresAt, emailed };
+  return { userId, link, expiresAt, emailed: !!emailed, phone: opts.phone, restaurantName: r?.name ?? "" };
 }

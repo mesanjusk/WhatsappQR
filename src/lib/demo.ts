@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPhone } from "./phone";
 import { ObjectId } from "mongodb";
 import { cols } from "./db";
 import { createRestaurant } from "./restaurants";
@@ -103,10 +104,10 @@ async function seedMenu(restaurantId: ObjectId, menu: DemoCat[]) {
 export async function createDemoData() {
   const c = await cols();
   if (await c.restaurants.findOne({ isDemo: true, deletedAt: null })) throw new Error("Demo data already exists. Remove it first.");
-  const out: { restaurant: string; slug: string; email: string; password: string }[] = [];
+  const out: { restaurant: string; slug: string; login: string; password: string }[] = [];
   const specs = [
-    { name: "Spice Garden Family Restaurant", slug: "spice-garden-demo", city: "Nagpur", type: "Family Restaurant", email: "owner.spicegarden@demo.skqrmenu.invalid", menu: MENU_A, preset: "traditional-thali" },
-    { name: "Cafe Mahi", slug: "cafe-mahi-demo", city: "Pune", type: "Café", email: "owner.cafemahi@demo.skqrmenu.invalid", menu: MENU_B, preset: "cafe-latte" },
+    { name: "Spice Garden Family Restaurant", slug: "spice-garden-demo", city: "Nagpur", type: "Family Restaurant", phone: "919000000001", menu: MENU_A, preset: "traditional-thali" },
+    { name: "Cafe Mahi", slug: "cafe-mahi-demo", city: "Pune", type: "Café", phone: "919000000002", menu: MENU_B, preset: "cafe-latte" },
   ];
   for (const s of specs) {
     const r = await createRestaurant(
@@ -122,10 +123,10 @@ export async function createDemoData() {
     const password = `Demo-${randomToken(9)}1`;
     const now = new Date();
     await c.users.insertOne({
-      _id: new ObjectId(), email: s.email, name: `${s.name} Owner`, phone: "", passwordHash: await hashPassword(password), role: "RESTAURANT_OWNER",
+      _id: new ObjectId(), email: "", name: `${s.name} Owner`, phone: s.phone, passwordHash: await hashPassword(password), role: "RESTAURANT_OWNER",
       restaurantId: r._id, permissions: [], status: "active", sessionVersion: 1, createdAt: now, updatedAt: now, deletedAt: null, isDemo: true,
     });
-    out.push({ restaurant: s.name, slug: r.slug, email: s.email, password });
+    out.push({ restaurant: s.name, slug: r.slug, login: formatPhone(s.phone), password });
   }
   return out;
 }

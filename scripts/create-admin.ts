@@ -25,7 +25,7 @@ import { closeDb } from "./_close";
   rl.close();
   const now = new Date();
   await users.insertOne({
-    _id: new ObjectId(), email, name: name.trim() || "Super Admin", passwordHash: await hashPassword(pw), role: "SUPER_ADMIN", restaurantId: null,
+    _id: new ObjectId(), email, phone: "", name: name.trim() || "Super Admin", passwordHash: await hashPassword(pw), role: "SUPER_ADMIN", restaurantId: null,
     permissions: [], status: "active", sessionVersion: 1, createdAt: now, updatedAt: now, deletedAt: null,
   });
   console.log(`Super admin ${email} created. Sign in at /login.`);

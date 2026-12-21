@@ -35,9 +35,9 @@ export const DELETE = route<Ctx>(async (_req, ctx) => {
   const u = await loadStaff(ctx, t.restaurantId);
   await (await cols()).users.updateOne(
     { _id: u._id, restaurantId: t.restaurantId },
-    { $set: { deletedAt: new Date(), status: "disabled", email: `deleted+${u._id}+${u.email}` } },
+    { $set: { deletedAt: new Date(), status: "disabled", email: u.email ? `deleted+${u._id}+${u.email}` : "", phone: "", deletedPhone: u.phone } },
   );
   await revokeUserSessions(u._id);
-  await audit(t.user, "staff.remove", { restaurantId: t.restaurantId, entityId: u._id, meta: { email: u.email } });
+  await audit(t.user, "staff.remove", { restaurantId: t.restaurantId, entityId: u._id, meta: { phone: u.phone } });
   return { ok: true };
 });
