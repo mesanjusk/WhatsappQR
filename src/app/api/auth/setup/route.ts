@@ -19,7 +19,10 @@ import { audit } from "@/lib/audit";
 export const GET = route(async () => {
   const { users } = await cols();
   const hasAdmin = (await users.countDocuments({ role: "SUPER_ADMIN" }, { limit: 1 })) > 0;
-  return { available: !hasAdmin && !!env.setupToken };
+  const tokenOk = env.setupToken.length >= 16;
+  // Tells the person deploying why /setup is hidden. Reveals no secret values.
+  const reason = hasAdmin ? "A super admin already exists. Sign in at /login." : !env.setupToken ? "SETUP_TOKEN is not set in this deployment's environment." : !tokenOk ? "SETUP_TOKEN must be at least 16 characters." : "Ready. Open /setup.";
+  return { available: !hasAdmin && tokenOk, reason };
 });
 
 export const POST = route(async (req) => {
