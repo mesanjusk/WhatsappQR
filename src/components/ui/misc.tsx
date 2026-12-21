@@ -59,7 +59,7 @@ export function StatCard({ label, value, icon, hint, tone }: { label: string; va
 
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border bg-card">
+    <div className="relative w-full overflow-x-auto rounded-xl border bg-card">
       <table className={cn("w-full text-sm", className)} {...props} />
     </div>
   );

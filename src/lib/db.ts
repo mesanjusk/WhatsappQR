@@ -2,7 +2,7 @@ import "server-only";
 import { MongoClient, type Db, ObjectId } from "mongodb";
 import { env } from "./env";
 import type {
-  AuditLogDoc, CategoryDoc, GlobalSettingsDoc, MediaDoc, MenuItemDoc, PaymentDoc, QrCodeDoc, RateLimitDoc,
+  AuditLogDoc, CategoryDoc, GlobalSettingsDoc, MediaDoc, MenuImportBackupDoc, MenuImportDoc, MenuItemDoc, PaymentDoc, QrCodeDoc, RateLimitDoc,
   RestaurantDoc, ScanEventDoc, SessionDoc, SubcategoryDoc, SubscriptionDoc, SubscriptionPlanDoc, ThemeDoc, TokenDoc, UserDoc,
 } from "./types";
 import { ensureIndexes } from "./indexes";
@@ -35,6 +35,24 @@ export async function getDb(): Promise<Db> {
   return db;
 }
 
+export async function getClient(): Promise<MongoClient> {
+  await getDb();
+  return cache.promise!;
+}
+
+let txnSupport: Promise<boolean> | undefined;
+/** Transactions need a replica set or sharded cluster (Atlas); a standalone dev server has neither. */
+export function supportsTransactions(): Promise<boolean> {
+  txnSupport ??= getDb()
+    .then((db) => db.admin().command({ hello: 1 }))
+    .then((h) => Boolean(h.setName || h.msg === "isdbgrid"))
+    .catch(() => {
+      txnSupport = undefined;
+      return false;
+    });
+  return txnSupport;
+}
+
 export async function cols() {
   const db = await getDb();
   return {
@@ -56,6 +74,8 @@ export async function cols() {
     settings: db.collection<GlobalSettingsDoc>("settings"),
     media: db.collection<MediaDoc>("media"),
     rateLimits: db.collection<RateLimitDoc>("rateLimits"),
+    menuImports: db.collection<MenuImportDoc>("menuImports"),
+    menuImportBackups: db.collection<MenuImportBackupDoc>("menuImportBackups"),
   };
 }
 

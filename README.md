@@ -82,6 +82,37 @@ Automated tests check every dashboard and admin page on a phone for sideways scr
 and prints the owner WhatsApp logins (+91 90000 00001 / 00002) and generated passwords once. `npm run demo:remove` deletes only records flagged `isDemo`.
 The super admin can do the same from **Settings → Demo data**.
 
+## Bulk menu import / export
+
+**Menu Management → Import / export menu** has three buttons: **Import Menu**, **Download Sample Template** (Excel, CSV or JSON)
+and **Export Menu** (Excel, CSV or JSON). The super admin has the same tools on each restaurant's page (**Menu import** tab).
+
+- **Files:** `.xlsx`, `.xls` (Excel 97–2003), `.csv`, `.json`, up to 10 MB and 5,000 dishes. Several JSON files can be uploaded
+  together (for example `categories.json` + `menuItems.json`, including MongoDB Extended JSON); IDs are re-mapped and any
+  `restaurantId` in a file is ignored. The file type is checked from its bytes; Excel files are checked for zip bombs, macros and
+  encryption before they are opened, and formulas are never run (only their saved values are read). Files over 512 KB are
+  gzip-compressed in the browser to stay under Vercel's request size limit.
+- **Columns:** Category\*, Subcategory, Item Name\*, Description, Price\*, Discount Price, Food Type, Variant Name, Variant Price,
+  Image URL, Dietary Tags, Allergens, Spice Level, Bestseller, Chef Special, Today's Special, Available, Active, Sort Order,
+  Hindi Name, Marathi Name. Names are matched loosely (e.g. "Dish", "Rate", "Veg/Non-Veg") and can be re-mapped by hand.
+  Prices like `₹1,250`, `Rs. 60` or `60/-` are understood. Rows with the same category + subcategory + name and a Variant Name
+  become one dish with variants. Half / Full price columns become Half / Full variants.
+- **Wizard:** Upload → Map columns → Preview & validate (editable table, search and filters, error report) → Confirm & import.
+- **Modes:** Add new only (default), Update existing (only the columns in the file change), Add and update, Replace entire menu
+  (owner only; you type the restaurant name; a backup is saved first; dishes not in the file are soft-deleted).
+- **Safety:** nothing is saved before step 4. Each import has a key so a retried request is never saved twice. Atlas runs the import
+  in a transaction; without transactions a failed import is marked failed and can be undone. **Import history** keeps the file name,
+  date, user, mode and counts, with an error report, the backup (Replace) and **Undo**. Undo removes what the import added and puts
+  back what it changed or removed, but keeps anything edited after the import.
+- **Images:** only photos already uploaded to this restaurant (`/api/media/…`) or to this app's Cloudinary account are linked;
+  other image URLs are skipped with a warning.
+
+API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restaurants/{id}/import/…`): `POST parse`, `POST preview`,
+`POST commit`, `GET progress?key=`, `GET template?format=`, `GET history`, `GET history/{importId}`, `GET history/{importId}/errors`,
+`GET history/{importId}/backup`, `POST history/{importId}/undo`. Export: `GET /api/dashboard/export/menu?format=` and
+`GET /api/admin/restaurants/{id}/export?format=`. New collections: `menuImports`, `menuImportBackups` (indexes are created on start);
+menu documents get an optional `importId`. No new environment variables.
+
 ## Scripts
 
 | Command | Purpose |

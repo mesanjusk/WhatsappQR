@@ -24,6 +24,52 @@ export interface ImageRef {
   provider: "cloudinary" | "mongo";
 }
 
+export type ImportMode = "add" | "update" | "upsert" | "replace";
+export type ImportStatus = "running" | "completed" | "failed" | "undone";
+
+/** One bulk menu import, with everything needed to show history and undo it. */
+export interface MenuImportDoc {
+  _id: ObjectId;
+  restaurantId: ObjectId;
+  /** Client-generated key: a retried request with the same key never imports twice. */
+  key: string;
+  fileName: string;
+  mode: ImportMode;
+  status: ImportStatus;
+  createdBy: ObjectId;
+  createdByName: string;
+  /** Write time stamped on every record this import touched. */
+  at: Date;
+  createdAt: Date;
+  finishedAt: Date | null;
+  progress: { done: number; total: number };
+  totals: {
+    rows: number; items: number; created: number; updated: number; skipped: number; failed: number; deleted: number;
+    categoriesCreated: number; subcategoriesCreated: number;
+  };
+  /** Rows that were not imported, for the error report. */
+  issues: { row: number; category: string; name: string; status: string; message: string }[];
+  changes: {
+    created: { categories: ObjectId[]; subcategories: ObjectId[]; items: ObjectId[] };
+    updated: { coll: "categories" | "subcategories" | "menuItems"; id: ObjectId; before: Record<string, unknown> }[];
+    deleted: { categories: ObjectId[]; subcategories: ObjectId[]; items: ObjectId[] };
+  };
+  transactional: boolean;
+  error?: string;
+  hasBackup: boolean;
+  undoneAt?: Date | null;
+  undoneByName?: string;
+  undoResult?: { removed: number; restored: number; kept: number };
+}
+
+export interface MenuImportBackupDoc {
+  _id: ObjectId;
+  importId: ObjectId;
+  restaurantId: ObjectId;
+  createdAt: Date;
+  data: string;
+}
+
 export interface Timestamps {
   createdAt: Date;
   updatedAt: Date;
@@ -119,6 +165,8 @@ export interface CategoryDoc extends Timestamps {
   image: ImageRef | null;
   isActive: boolean;
   sortOrder: number;
+  /** Last bulk import that wrote this record (used to undo imports safely). */
+  importId?: ObjectId | null;
   isDemo?: boolean;
 }
 
@@ -130,6 +178,8 @@ export interface SubcategoryDoc extends Timestamps {
   translations: Translations;
   isActive: boolean;
   sortOrder: number;
+  /** Last bulk import that wrote this record (used to undo imports safely). */
+  importId?: ObjectId | null;
   isDemo?: boolean;
 }
 
@@ -161,6 +211,8 @@ export interface MenuItemDoc extends Timestamps {
   isAvailable: boolean;
   isActive: boolean;
   sortOrder: number;
+  /** Last bulk import that wrote this record (used to undo imports safely). */
+  importId?: ObjectId | null;
   isDemo?: boolean;
 }
 

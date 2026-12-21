@@ -2,7 +2,7 @@
   "name": "sk-qr-menu",
   "version": "1.0.0",
   "private": true,
-  "description": "SK QR Menu \u2013 multi-restaurant QR digital menu platform by S K Digital \u2013 Mahi Creation",
+  "description": "SK QR Menu – multi-restaurant QR digital menu platform by S K Digital – Mahi Creation",
   "engines": {
     "node": ">=20.9.0"
   },
@@ -24,6 +24,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "bcryptjs": "^3.0.3",
+    "cfb": "^1.2.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",

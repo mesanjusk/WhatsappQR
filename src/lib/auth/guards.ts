@@ -93,6 +93,12 @@ export async function requireTenant(opts: { perm?: StaffPermission; write?: bool
   return t;
 }
 
+/** Super admin working on a specific restaurant (by id from the admin URL). */
+export async function requireAdminTenant(restaurantId: ObjectId) {
+  const auth = await requireSuperAdmin();
+  return buildTenant({ ...auth, actingRestaurantId: restaurantId });
+}
+
 /** Page variant: redirects instead of throwing. */
 export async function tenantForPage(opts: { perm?: StaffPermission; ownerOnly?: boolean } = {}) {
   const auth = await getAuth();

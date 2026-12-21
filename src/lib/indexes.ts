@@ -69,6 +69,11 @@ export async function ensureIndexes(db: Db) {
       { key: { phone: 1 }, name: "phone_unique", unique: true, partialFilterExpression: { phone: { $gt: "" } } },
       { key: { restaurantId: 1, role: 1 } },
     ]),
+    db.collection("menuImports").createIndexes([
+      { key: { restaurantId: 1, key: 1 }, name: "import_key_unique", unique: true },
+      { key: { restaurantId: 1, createdAt: -1 } },
+    ]),
+    db.collection("menuImportBackups").createIndexes([{ key: { importId: 1 } }, { key: { restaurantId: 1 } }]),
     db.collection("sessions").createIndexes([
       { key: { tokenHash: 1 }, unique: true },
       { key: { userId: 1 } },

@@ -18,11 +18,12 @@ import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { InviteShare } from "@/components/shared/invite-share";
 import { formatPhone } from "@/lib/phone";
 import { RestaurantForm, restaurantPayload, type RestaurantFormValues } from "@/components/shared/restaurant-form";
+import { MenuImportPanel } from "@/components/menu-import/menu-import-panel";
 import { statusTone, subTone } from "../restaurants-client";
 
 type R = ReturnType<typeof plain<RestaurantDoc>>;
 type Plan = ReturnType<typeof plain<SubscriptionPlanDoc>>;
-type Tab = "profile" | "users" | "subscription" | "qr" | "activity";
+type Tab = "profile" | "users" | "subscription" | "menu" | "qr" | "activity";
 
 export function RestaurantDetail({ restaurant: r, plans, appUrl }: { restaurant: R; plans: Plan[]; appUrl: string }) {
   const router = useRouter();
@@ -77,7 +78,7 @@ export function RestaurantDetail({ restaurant: r, plans, appUrl }: { restaurant:
       </div>
 
       <div className="mb-5">
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: "profile", label: "Profile" }, { value: "users", label: "Users" }, { value: "subscription", label: "Subscription" }, { value: "qr", label: "QR code" }, { value: "activity", label: "Activity" }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: "profile", label: "Profile" }, { value: "users", label: "Users" }, { value: "subscription", label: "Subscription" }, { value: "menu", label: "Menu import" }, { value: "qr", label: "QR code" }, { value: "activity", label: "Activity" }]} />
       </div>
 
       {tab === "profile" && (
@@ -100,6 +101,17 @@ export function RestaurantDetail({ restaurant: r, plans, appUrl }: { restaurant:
       )}
       {tab === "users" && <UsersTab restaurantId={r._id} />}
       {tab === "subscription" && <SubscriptionTab restaurantId={r._id} plans={plans} />}
+      {tab === "menu" && (
+        <MenuImportPanel
+          importBase={`/api/admin/restaurants/${r._id}/import`}
+          exportHref={(f) => `/api/admin/restaurants/${r._id}/export?format=${f}`}
+          restaurantName={r.name}
+          canImport={r.status !== "archived"}
+          cannotImportReason="Restore this restaurant before importing a menu."
+          viewMenuHref={`/${r.slug}`}
+          viewMenuExternal
+        />
+      )}
       {tab === "qr" && (
         <Card>
           <CardHeader><CardTitle>Main QR code</CardTitle><CardDescription>Encodes the permanent link {appUrl}/{r.slug}. Table QR codes are managed inside the restaurant dashboard.</CardDescription></CardHeader>

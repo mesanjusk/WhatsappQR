@@ -18,6 +18,7 @@ export function Dialog({
   size?: "sm" | "md" | "lg" | "xl";
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
   React.useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -27,6 +28,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -43,7 +45,7 @@ export function Dialog({
         <div className="flex max-h-[88dvh] flex-col">
           <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
             <div>
-              <h2 className="text-lg font-semibold">{title}</h2>
+              <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
               {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
             </div>
             <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
