@@ -1,284 +1,179 @@
-# WhatsApp Web Clone MVP
+# SK QR Menu
 
-A minimal, production-structured WhatsApp Web client built with Next.js, TypeScript,
-MongoDB, and [`whatsapp-web.js`](https://wwebjs.dev/). Scan a QR code once and stay
-connected — the session survives server restarts, deployments, and temporary
-network drops, and is only cleared by an explicit logout.
+Multi-restaurant digital QR menu platform by **S K Digital – Mahi Creation**.
+Restaurants get a permanent menu link (`https://menu.sanjusk.in/<restaurant-slug>`) and printable QR codes.
+Owners update prices, dishes and photos at any time; the QR code never changes.
 
-Scope is deliberately narrow: QR login, persistent session, chat list, text
-message history, sending/receiving text messages in real time, and logout. No
-media, groups administration, calls, stories, or multi-account support.
+> This repository was previously a WhatsApp web app. That code is preserved, unchanged, on the
+> `backup/whatsapp-web-clone-legacy` branch. Git history was not rewritten.
 
-## Architecture
+## Stack
 
-```
-Browser (React/Next.js UI)
-   │  REST (fetch) + WebSocket (Socket.IO)
-   ▼
-Custom Node server (server.ts)
-   ├── Next.js request handler (pages, API routes)
-   ├── Socket.IO server (realtime push)
-   └── WhatsAppManager (singleton)
-          └── whatsapp-web.js Client (Puppeteer/Chromium)
-                 └── RemoteAuth + wwebjs-mongo (MongoDB GridFS session store)
+Next.js 16 (App Router, TypeScript), Tailwind CSS v4, shadcn-style UI components, MongoDB (official driver),
+Zod, Lucide icons, Recharts, `qrcode` + `sharp` + `pdf-lib` for QR exports, ExcelJS for import/export,
+Cloudinary for images (MongoDB fallback in development), Vitest + Playwright for tests. One full-stack app on Vercel.
 
-MongoDB
-   ├── WhatsAppSession   (connection status/metadata — no secrets)
-   ├── Chat              (synced chat list)
-   ├── Message           (text message history, deduped by WhatsApp message id)
-   └── whatsapp-<id>.files/.chunks (GridFS — the actual encrypted-by-WhatsApp
-       browser session, owned by RemoteAuth/wwebjs-mongo, not a hand-rolled store)
-```
+## Roles
 
-The WhatsApp client is **not** created inside an API route. `server.ts` is a
-custom Node HTTP server that boots Next.js, attaches Socket.IO, and creates
-**one** `WhatsAppManager` at process startup. API routes only ever call
-`getWhatsAppManager()` to reach that already-running singleton — they never
-construct a client themselves. This is what keeps the WhatsApp connection
-alive independently of any single HTTP request and prevents duplicate
-clients from hot reload or concurrent requests.
+| Role | Access |
+| --- | --- |
+| `SUPER_ADMIN` | S K Digital. Every restaurant, subscription, plan, user, analytics and setting. Can open any restaurant's dashboard ("view as"). |
+| `RESTAURANT_OWNER` | Only their own restaurant. |
+| `RESTAURANT_STAFF` | Only their own restaurant, limited to the permissions the owner grants (e.g. only sold-out toggles). |
+| Public customer | Public menu, no login. Can send an order on WhatsApp if the restaurant has switched ordering on. No online payment. |
 
-## Files
+Restaurant owners and staff sign in with their **WhatsApp number and password** (10-digit Indian numbers get `+91`
+automatically; `+91 98765 43210`, `09876543210` and `919876543210` are the same login). The super admin signs in with email.
+Invites and password links are shared with a "Send on WhatsApp" button (and also emailed if an email is on file).
+"Forgot password" for a WhatsApp login tells staff to ask their owner and owners to contact S K Digital, who can
+generate a new single-use password link from the restaurant's page.
 
-| Path | Purpose |
-|---|---|
-| `server.ts` | Custom server: boots Next.js, Socket.IO, and the one `WhatsAppManager` |
-| `src/lib/whatsapp/WhatsAppManager.ts` | Owns the `whatsapp-web.js` client, lifecycle events, reconnect/backoff, chat/message sync, dedup |
-| `src/lib/whatsapp/instance.ts` | Process-wide singleton accessor for the manager |
-| `src/lib/db/mongoose.ts` | Cached MongoDB connection |
-| `src/models/{WhatsAppSession,Chat,Message}.ts` | Mongoose schemas + indexes |
-| `src/lib/auth/*`, `src/middleware.ts` | App login (JWT cookie), route protection |
-| `src/lib/socket/*` | Socket.IO auth middleware + client singleton |
-| `src/app/api/whatsapp/*` | REST API (status/connect/chats/messages/logout) |
-| `src/app/whatsapp/page.tsx` + `src/components/*` | Dashboard UI |
+Every tenant record carries `restaurantId`. The server always takes the restaurant from the session, never from the request.
+A request for another restaurant's record returns 404.
 
-## Environment variables
+## Local development
 
-Copy `.env.example` to `.env.local` and fill in real values:
-
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017/whatsapp_clone
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-PORT=3000
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD=change-me-now
-JWT_SECRET=<openssl rand -hex 48>
-WHATSAPP_SESSION_ID=default
-# PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium   # only if not using bundled Chromium
-WHATSAPP_BACKUP_SYNC_INTERVAL_MS=300000
-```
-
-`MONGODB_URI` is used both for app data (chats/messages/session metadata)
-**and** as the backing store for the WhatsApp session itself (via
-`RemoteAuth` + `wwebjs-mongo`), so a single database is all you need.
-
-## MongoDB data model
-
-- **WhatsAppSession** — one document (`sessionId: "default"`), tracks
-  `status`, `phoneNumber`, `pushName`, `wid`, `lastConnectedAt`,
-  `lastDisconnectedAt`, `lastError`. No auth secrets are stored here.
-- **Chat** — synced from `client.getChats()` (top 50, by recency) and kept
-  current on every message. Unique on `(sessionId, chatId)`.
-- **Message** — text message history. Unique on `(sessionId, messageId)`
-  where `messageId` is `message.id._serialized` from whatsapp-web.js — this
-  is what prevents duplicates when WhatsApp replays/re-emits events (inserts
-  that collide on this index are caught and silently ignored). Indexed on
-  `(sessionId, chatId, timestamp)` for chat history queries.
-- **GridFS buckets** (`whatsapp-<sessionId>.files`/`.chunks`) — the actual
-  browser session archive, written by `wwebjs-mongo`'s `MongoStore`. This is
-  the piece that lets the app skip QR scanning after a restart. It is never
-  read or written by application code directly.
-
-## How QR authentication works
-
-1. `WhatsAppManager.initialize()` creates a `whatsapp-web.js` `Client` with
-   `RemoteAuth` (store = `MongoStore` from `wwebjs-mongo`) and calls
-   `client.initialize()`.
-2. If no session exists in MongoDB, WhatsApp emits `qr`. The manager renders
-   it to a PNG data URL with the `qrcode` package (the raw QR string never
-   reaches the browser) and broadcasts it over Socket.IO (`whatsapp.qr` and
-   `whatsapp.status`, status `WAITING_FOR_QR`).
-3. Once scanned, `authenticated` → `AUTHENTICATING`, then `ready` →
-   `CONNECTED`. The manager syncs the chat list at that point.
-4. If a session **does** exist in MongoDB, `RemoteAuth` restores it into a
-   fresh Chromium profile before WhatsApp Web even loads — `qr` never fires,
-   and the flow goes straight to `authenticated` → `ready`.
-
-## How persistence / reconnect works
-
-- `RemoteAuth` periodically (`WHATSAPP_BACKUP_SYNC_INTERVAL_MS`, min 1
-  minute) zips the browser profile and uploads it to MongoDB GridFS.
-- On process restart, `server.ts` creates a fresh `WhatsAppManager` and calls
-  `initialize()` immediately — `RemoteAuth` downloads and restores the last
-  backup automatically, no QR needed.
-- `whatsapp-web.js` only fires `disconnected` (and deletes the persisted
-  session) for genuine terminal states — an explicit logout, or WhatsApp
-  itself invalidating the pairing. Transient states (`OPENING`, `PAIRING`,
-  `TIMEOUT`) are reflected as a soft `DISCONNECTED` status in the UI without
-  touching the stored session.
-- If the underlying Chromium process crashes outright (not a WhatsApp-level
-  event), the manager detects the Puppeteer browser disconnect and
-  re-initializes with exponential backoff (2s, 5s, 10s, 30s, 60s cap) —
-  again restoring from MongoDB, no QR.
-
-## How logout works
-
-`POST /api/whatsapp/logout` → `WhatsAppManager.logout()` → `client.logout()`
-(which WhatsApp itself uses to invalidate the pairing and clears the
-GridFS-backed session) → the Puppeteer client is destroyed → status is set
-to `LOGGED_OUT`. This is the only path that intentionally deletes the
-persisted session; a normal process restart does not touch it.
-
-## Realtime events (Socket.IO, path `/api/socket.io`)
-
-`whatsapp.status`, `whatsapp.qr`, `whatsapp.ready`, `whatsapp.chat.updated`,
-`whatsapp.message.received`, `whatsapp.message.sent`. The Socket.IO
-handshake requires the same signed session cookie as the REST API.
-
-## Security notes
-
-- All `/api/whatsapp/*` routes and the `/whatsapp` page are protected by
-  `src/middleware.ts` (JWT cookie check) and additionally re-verify the
-  session inside each route handler.
-- `POST /api/whatsapp/messages` re-validates that `chatId` belongs to this
-  account's already-synced chat list before calling `sendMessage` — the
-  browser can never target an arbitrary WhatsApp JID.
-- The QR code is only ever exposed as a rendered PNG data URL, never the raw
-  pairing string, and is not persisted to MongoDB.
-- Logs (`src/lib/whatsapp/logger.ts`) never print raw `Error` objects, only
-  `.message`, and message bodies are never logged.
-
-## Known limitations
-
-- **Single-process singleton, no serverless.** `WhatsAppManager` lives in
-  one Node process's memory. This app must run as a single persistent
-  instance (one VM/container/PM2 process, e.g. Render/Railway/Fly.io/a
-  VPS) — it does not work behind horizontal autoscaling/multiple replicas,
-  and it does not work on serverless platforms (Vercel, Netlify Functions,
-  AWS Lambda, etc.) at all, since those never keep a process — or the
-  Socket.IO server, or the Puppeteer/WhatsApp session — running between
-  requests. See "Why not Vercel" above.
-- **`tsx` at runtime.** `server.ts` runs via `tsx` (TypeScript executed
-  directly by Node) rather than a separate compile step, for both dev and
-  `npm start`. This is simple and fine for an MVP; a stricter production
-  setup could add a `tsc`/`esbuild` build step for `server.ts` instead.
-- Only text messages are supported end to end — no media, groups
-  administration, calls, or stories, per the MVP scope.
-- No read-receipt/ack UI; the `ack` field is stored but not surfaced.
-
-## Running locally
+Requirements: Node.js 20.9+ and a MongoDB instance (local Docker is fine: `docker run -d -p 27017:27017 mongo:7`).
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in MONGODB_URI, ADMIN_EMAIL/PASSWORD, JWT_SECRET
-npm run dev                  # http://localhost:3000 (custom server + Socket.IO)
 ```
-
-Then:
-1. Open `/login`, sign in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
-2. You'll land on `/whatsapp` showing a QR code — scan it with WhatsApp on
-   your phone (Linked Devices → Link a Device).
-3. Once connected, the chat list loads automatically.
-
-## Running in production
 
 ```bash
-npm run build
-npm start   # runs `tsx server.ts` with NODE_ENV=production
+cp .env.example .env.local
 ```
 
-Chromium: by default the Chromium bundled with `whatsapp-web.js`'s
-Puppeteer dependency is used. In a minimal Docker/Linux image without the
-libraries Chromium needs, either use a base image that has them, or install
-a system Chromium/Chrome and set `PUPPETEER_EXECUTABLE_PATH`.
+Edit `.env.local`: set `MONGODB_URI=mongodb://127.0.0.1:27017`, `MONGODB_DB=skqrmenu_dev`, a long random `AUTH_SECRET`,
+`APP_URL=http://localhost:3000`, `AUTH_URL=http://localhost:3000`.
 
-### Why not Vercel
+```bash
+npm run db:indexes
+```
 
-This app **cannot** run on Vercel (or any serverless platform). Vercel never
-executes `server.ts` — it builds Next.js and serves each route as a
-stateless, time-limited function, so the Socket.IO server and the one
-persistent `WhatsAppManager`/Puppeteer session this app depends on are never
-created. `/api/socket.io` 404s and every `/api/whatsapp/*` route fails with
-`WhatsApp manager has not been initialized yet.` This isn't fixable with
-configuration — it needs a host that keeps one Node process running
-continuously, like Render, Railway, Fly.io, or a VPS.
+```bash
+npm run dev
+```
 
-### Deploying to Render
+### Create the first super admin (no default credentials exist)
 
-Render works with **either** its Docker runtime or its native Node
-runtime — both are fully supported:
+Use one of these:
 
-- **Docker** (the repo includes a `Dockerfile`): installs a system
-  Chromium via apt and points Puppeteer at it via `PUPPETEER_EXECUTABLE_PATH`.
-- **Native Node**: `WhatsAppManager` resolves Chromium via
-  [`@sparticuz/chromium`](https://github.com/Sparticuz/chromium) instead —
-  a Chromium binary that ships pre-bundled *inside* the npm package itself
-  (extracted to a writable temp dir on first use), so there's no separate
-  runtime download/install step for a PaaS build to handle inconsistently.
-  This was the fix for repeated `Could not find Chrome` failures seen when
-  relying on Puppeteer's own runtime download machinery on Render's native
-  environment — verified locally end-to-end (real page navigation, DOM
-  access, clean shutdown) before shipping.
+1. **CLI (recommended):** `npm run admin:create` prompts for name, email and password. It refuses if a super admin already exists.
+2. **One-time web setup:** set a random `SETUP_TOKEN` (16+ characters), open `/setup`, enter the token and create the account.
+   The page returns 404 once a super admin exists. Remove `SETUP_TOKEN` afterwards.
 
-Either way works; you don't need to force a specific runtime choice in the
-Render UI.
+## WhatsApp ordering (optional, per restaurant)
 
-1. **MongoDB**: Render doesn't offer managed MongoDB — use
-   [MongoDB Atlas](https://www.mongodb.com/atlas) (the free M0 tier works
-   fine for an MVP) and copy its connection string.
-2. In the Render dashboard: **New +** → **Web Service** → connect this
-   GitHub repo (branch `claude/whatsapp-web-clone-mvp-gzz87q`, or whichever
-   branch you're deploying). Let Render auto-detect the environment
-   (Docker if it picks up the Dockerfile, Node otherwise) — both work.
-3. **Plan**: pick at least the paid **Starter** instance type, not Free.
-   Render's free web services spin down after ~15 minutes of inactivity,
-   which would kill the live WhatsApp/Puppeteer session and stop real-time
-   incoming messages from being received while spun down — this app needs
-   an always-on instance.
-4. Add the environment variables (Settings → Environment):
-   - `MONGODB_URI` — your Atlas connection string
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — your login credentials
-   - `JWT_SECRET` — a long random string (`openssl rand -hex 48`)
-   - `NEXT_PUBLIC_APP_URL` — the `https://<your-service>.onrender.com` URL
-     (Render shows this after the first deploy; fill it in and redeploy)
-   - `WHATSAPP_SESSION_ID=default`,
-     `WHATSAPP_BACKUP_SYNC_INTERVAL_MS=300000`
-5. Deploy. The service starts and listens on the `PORT` Render injects
-   automatically (already handled by `server.ts`).
+Off by default. The owner turns it on in **Dashboard → WhatsApp Ordering** and chooses dine-in / takeaway / delivery,
+the receiving WhatsApp number, minimum order, delivery charge and a note. Guests add dishes (and variants) to a cart
+on the public menu, enter their name (and table or address), and the app opens WhatsApp with the order already typed.
+Nothing is paid online and orders are not stored on the server; only an anonymous "order sent" count appears in analytics.
+Staff cannot change the setting unless they have the profile permission.
 
-A `render.yaml` blueprint is also included as a convenience for Render's
-**New +** → **Blueprint** flow, which can pre-fill most of this — but its
-exact schema wasn't verified against Render's current docs in this session
-(this sandbox has no network access to render.com), so treat it as a
-starting point: if the blueprint import errors or looks off, fall back to
-the manual steps above, which don't depend on that file at all.
+## Mobile-first UI
 
-## Manual test checklist
+The public menu, cart, login and both dashboards are designed for phones first: bottom tab bar with a "More" sheet,
+44 px touch targets, 16 px inputs (no iOS zoom), dialogs that open as bottom sheets, and tables that turn into cards.
+Automated tests check every dashboard and admin page on a phone for sideways scrolling.
 
-1. **QR** — fresh `MONGODB_URI` (no session yet) → `/whatsapp` shows a QR
-   code within a few seconds.
-2. **Login** — scan it → status goes `WAITING_FOR_QR` → `AUTHENTICATING` →
-   `CONNECTED`, chat list appears.
-3. **Persistence** — restart the server → `/whatsapp` goes straight to
-   `CONNECTED`, no QR.
-4. **Incoming message** — send a message from your phone to a chat → it
-   appears in the UI in real time and in the `messages` collection.
-5. **Outgoing message** — type and send from the UI → it reaches WhatsApp,
-   appears in the conversation, and is stored once (not duplicated by the
-   `message_create` echo).
-6. **Duplicate prevention** — restart the server after having history in a
-   chat, open that chat again → message count in MongoDB doesn't grow from
-   re-sync/backfill.
-7. **Logout** — click "Logout WhatsApp" → status `LOGGED_OUT`, QR screen
-   returns, and a fresh scan is required to reconnect.
-8. **Temporary disconnect** — turn phone WiFi off/on — UI shows
-   `DISCONNECTED` briefly, then `CONNECTED` again with no QR prompt.
+### Demo data (testing only)
 
-This sandbox environment does not have network access to provision a real
-MongoDB instance or a phone to scan a QR code, so the above was verified as
-far as possible without those: the full HTTP/auth/Socket.IO pipeline was
-exercised end to end (login, middleware redirects, Socket.IO handshake
-auth, status broadcast), `npm run build` and `tsc --noEmit` pass cleanly,
-and the manager's error handling was confirmed against a real (refused)
-MongoDB connection attempt. Steps 1–8 above should be re-verified against a
-real MongoDB and WhatsApp account before relying on this in production.
+`npm run seed:demo` creates two demo restaurants ("Spice Garden Family Restaurant" and "Cafe Mahi") with owners and menus,
+and prints the owner WhatsApp logins (+91 90000 00001 / 00002) and generated passwords once. `npm run demo:remove` deletes only records flagged `isDemo`.
+The super admin can do the same from **Settings → Demo data**.
+
+## Bulk menu import / export
+
+**Menu Management → Import / export menu** has three buttons: **Import Menu**, **Download Sample Template** (Excel, CSV or JSON)
+and **Export Menu** (Excel, CSV or JSON). The super admin has the same tools on each restaurant's page (**Menu import** tab).
+
+- **Files:** `.xlsx`, `.xls` (Excel 97–2003), `.csv`, `.json`, up to 10 MB and 5,000 dishes. Several JSON files can be uploaded
+  together (for example `categories.json` + `menuItems.json`, including MongoDB Extended JSON); IDs are re-mapped and any
+  `restaurantId` in a file is ignored. The file type is checked from its bytes; Excel files are checked for zip bombs, macros and
+  encryption before they are opened, and formulas are never run (only their saved values are read). Files over 512 KB are
+  gzip-compressed in the browser to stay under Vercel's request size limit.
+- **Columns:** Category\*, Subcategory, Item Name\*, Description, Price\*, Discount Price, Food Type, Variant Name, Variant Price,
+  Image URL, Dietary Tags, Allergens, Spice Level, Bestseller, Chef Special, Today's Special, Available, Active, Sort Order,
+  Hindi Name, Marathi Name. Names are matched loosely (e.g. "Dish", "Rate", "Veg/Non-Veg") and can be re-mapped by hand.
+  Prices like `₹1,250`, `Rs. 60` or `60/-` are understood. Rows with the same category + subcategory + name and a Variant Name
+  become one dish with variants. Half / Full price columns become Half / Full variants.
+- **Wizard:** Upload → Map columns → Preview & validate (editable table, search and filters, error report) → Confirm & import.
+- **Modes:** Add new only (default), Update existing (only the columns in the file change), Add and update, Replace entire menu
+  (owner only; you type the restaurant name; a backup is saved first; dishes not in the file are soft-deleted).
+- **Safety:** nothing is saved before step 4. Each import has a key so a retried request is never saved twice. Atlas runs the import
+  in a transaction; without transactions a failed import is marked failed and can be undone. **Import history** keeps the file name,
+  date, user, mode and counts, with an error report, the backup (Replace) and **Undo**. Undo removes what the import added and puts
+  back what it changed or removed, but keeps anything edited after the import.
+- **Dish photos (Image URL column):** each cell can hold
+  - an **https link** to a photo (Google Drive and Dropbox share links work when shared with "Anyone with the link"). After the
+    import, the server downloads it (https only, public addresses only – checked again on every redirect, 15 s timeout, 5 MB
+    limit), re-encodes it and stores it like a normal upload;
+  - a **photo file name** such as `aloo-poha.jpg`: choose those JPG/PNG/WebP files, or one `.zip` of them, together with the
+    menu file (or later in step 3). Names match without regard to case or extension (`aloo-poha.png` fits `aloo-poha.jpg`).
+    Zips are opened in the browser (folders inside are ignored; at most 1 GB per zip, 25 MB per photo). Large photos are
+    scaled down in the browser before upload;
+  - a photo already stored by SK QR Menu (as in an export), which is linked as it is.
+
+  Photos are saved right after the dishes, with a progress bar. Photos that can't be saved are listed in the import report, and
+  Import history has **Finish photos** / **Add photos or zip** to complete them later. Undo also puts back a dish's previous photo.
+
+API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restaurants/{id}/import/…`): `POST parse`, `POST preview`,
+`POST commit`, `GET progress?key=`, `GET template?format=`, `GET history`, `GET history/{importId}`, `GET history/{importId}/errors`,
+`GET history/{importId}/backup`, `POST history/{importId}/undo`, `POST history/{importId}/photos`. Export: `GET /api/dashboard/export/menu?format=` and
+`GET /api/admin/restaurants/{id}/export?format=`. New collections: `menuImports`, `menuImportBackups` (indexes are created on start);
+menu documents get an optional `importId`. No new environment variables.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run lint` / `typecheck` | ESLint / TypeScript |
+| `npm test` | Unit tests (Vitest): QR decoding at all print sizes, subscription logic, validation, Excel parsing |
+| `npm run test:e2e` | End-to-end tests (Playwright) against a production build and a throwaway `skqrmenu_e2e` database on local MongoDB. Run `npm run build` first. |
+| `npm run db:indexes` | Create collections, validators and indexes |
+| `npm run admin:create` | Create the first super admin |
+| `npm run seed:demo` / `demo:remove` | Demo data |
+
+## Deploying to Vercel (menu.sanjusk.in)
+
+1. **MongoDB Atlas:** in the existing cluster, create a **new database user** with `readWrite` on the `skqrmenu` database only.
+   Do not reuse credentials from other apps. The app only touches one database: `MONGODB_DB`, or if that is not set, the database named at the end of `MONGODB_URI` (e.g. `...mongodb.net/MenuQR`).
+   Allow Vercel to connect: Network Access → `0.0.0.0/0`, or Atlas' Vercel integration.
+2. **Vercel:** New Project → import `mesanjusk/WhatsappQR` → framework Next.js (defaults). Add these environment variables (Production):
+   - `MONGODB_URI`: the new user's connection string
+   - `MONGODB_DB`: optional if `MONGODB_URI` ends with the database name (e.g. `/MenuQR`); otherwise e.g. `skqrmenu`
+   - `AUTH_SECRET`: output of `openssl rand -base64 48`
+   - `APP_URL` and `AUTH_URL`: `https://menu.sanjusk.in`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER=skqrmenu`
+   - `SETUP_TOKEN`: random, temporary (remove after creating the admin)
+   - Optional: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`
+3. Deploy. Check `https://<project>.vercel.app/api/health` returns `{"status":"ok","database":"connected"}`.
+4. Indexes are created automatically on first connection. You can also run `npm run db:indexes` locally with the production variables.
+5. Create the super admin through `/setup` with the `SETUP_TOKEN`, then remove `SETUP_TOKEN` from Vercel and redeploy.
+6. **Domain:** Vercel → Project → Settings → Domains → add `menu.sanjusk.in`. At the DNS provider for `sanjusk.in`, add
+   `CNAME menu → cname.vercel-dns.com` (or the exact record Vercel shows). HTTPS is issued automatically.
+7. Because QR codes contain `APP_URL`, print QR codes only after the domain is live.
+
+## Security notes
+
+- Passwords: bcrypt (12 rounds). Sessions: random tokens stored as SHA-256 hashes, httpOnly + SameSite=Lax + Secure cookies, revoked on password change.
+- Invitation and reset links are single-use, hashed and time-limited (7 days / 60 minutes).
+- Mutating API requests require a same-origin `Origin` header. Login, setup, reset, upload and tracking are rate limited.
+- Uploads: images only (JPEG/PNG/WebP detected from file bytes, not the extension), 5 MB max, re-encoded with sharp (strips EXIF and embedded payloads). SVG is rejected.
+- Analytics store no IP address or personal data. The estimated unique-visitor count uses a daily-rotating HMAC. Bots, link previews, prefetches and logged-in staff are excluded.
+- Audit log of admin and owner actions. Restaurants are soft-deleted (archive). Permanent deletion requires typing the slug.
+- `npm audit` reports issues in ExcelJS's transitive dependencies (`unzipper`, `archiver`, `glob`, `uuid`). The app only reads uploaded workbooks in memory (`xlsx.load` with JSZip) and never extracts to disk, so the zip-slip issue is not reachable. Upgrade ExcelJS when a fixed release is available.
+
+## Project layout
+
+```
+src/app/[restaurantSlug]   public menu
+src/app/admin              super admin dashboard
+src/app/dashboard          restaurant dashboard
+src/app/api                API routes (auth, admin, dashboard, track, media, health)
+src/lib                    database, auth, validation, QR, analytics, import/export, subscriptions
+src/components             UI kit, app shell, menu renderer, dashboard widgets
+scripts/                   CLI scripts
+tests/unit, tests/e2e      Vitest and Playwright tests
+```

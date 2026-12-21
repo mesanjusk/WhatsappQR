@@ -1,11 +1,7 @@
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE_NAME } from "@/lib/auth/jwt";
+import { route } from "@/lib/api";
+import { destroySession } from "@/lib/auth/session";
 
-export const runtime = "nodejs";
-
-export async function POST() {
-  const store = await cookies();
-  store.delete(COOKIE_NAME);
-  return NextResponse.json({ ok: true });
-}
+export const POST = route(async () => {
+  await destroySession();
+  return { ok: true };
+});

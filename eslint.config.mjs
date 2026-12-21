@@ -1,12 +1,17 @@
-import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
-import nextTypescript from "eslint-config-next/typescript";
+import next from "eslint-config-next";
+import nextTs from "eslint-config-next/typescript";
 
-const eslintConfig = [
-  ...nextCoreWebVitals,
-  ...nextTypescript,
+const config = [
+  ...next,
+  ...nextTs,
+  { ignores: [".next/**", "node_modules/**", "playwright-report/**", "test-results/**", "next-env.d.ts"] },
   {
-    ignores: [".next/**", "node_modules/**", ".wwebjs_auth/**"],
+    rules: {
+      "@next/next/no-img-element": "off",
+      // File downloads from /api routes and full reloads after sign-in/out intentionally use plain navigation.
+      "@next/next/no-html-link-for-pages": "off",
+      "@next/next/no-location-assign-relative-destination": "off",
+    },
   },
 ];
-
-export default eslintConfig;
+export default config;

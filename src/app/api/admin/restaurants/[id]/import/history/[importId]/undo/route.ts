@@ -1,0 +1,5 @@
+import { adminImport } from "@/lib/menu-import/resolvers";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+export const POST = adminImport.undo;
