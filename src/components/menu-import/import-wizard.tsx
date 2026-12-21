@@ -16,8 +16,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, StatCard, Table, Td, Th } from "@/components/ui/misc";
-import { ACCEPT, checkFiles, download, newKey, packFile } from "./upload";
-import { addPhotos, checkPhotos, expandZips, isPhotoFile, isZipFile, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
+import { checkFiles, download, newKey, packFile } from "./upload";
+import { addPhotos, checkPhotos, expandZips, isPhotoFile, isZipFile, runPhotos, type PhotoSummary } from "./photos-client";
 import { photoKey } from "@/lib/menu-import/fields";
 
 type Mode = "add" | "update" | "upsert" | "replace";
@@ -399,11 +399,11 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
             <div className="rounded-full bg-primary/10 p-4 text-primary">{busy ? <RefreshCw className="size-7 animate-spin" /> : <Upload className="size-7" />}</div>
             <div>
               <p className="font-semibold">{busy ? "Reading your file…" : mobile ? "Tap to choose your menu file" : "Drag your menu file here, or click to browse"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together. Dish photos named in the Image URL column can be chosen at the same time.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together. Dish photos named in the Image URL column (or one .zip of them) can be chosen at the same time, or added in step 3.</p>
             </div>
             <FormatIcons />
           </div>
-          <input ref={inputRef} type="file" accept={`${ACCEPT},${PHOTO_ACCEPT}`} multiple className="hidden" data-testid="import-file" onChange={(e) => upload([...(e.target.files ?? [])])} />
+          <input ref={inputRef} type="file" multiple className="hidden" data-testid="import-file" onChange={(e) => upload([...(e.target.files ?? [])])} />
           <p className="text-xs text-muted-foreground">Nothing is saved until you confirm in step 4. Formulas and macros in files are never run.</p>
         </div>
       )}
@@ -484,7 +484,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
                 {preview.photos.files.length > 0 && (
                   <>
                     <Button variant="outline" size="sm" onClick={() => photoRef.current?.click()}><ImageIcon /> Add photos or zip</Button>
-                    <input ref={photoRef} type="file" accept={PHOTO_ACCEPT} multiple className="hidden" data-testid="import-photo-files" onChange={(e) => { choosePhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                    <input ref={photoRef} type="file" multiple className="hidden" data-testid="import-photo-files" onChange={(e) => { choosePhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
                   </>
                 )}
               </div>

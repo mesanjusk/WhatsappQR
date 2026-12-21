@@ -2,7 +2,6 @@
 
 import { MAX_IMPORT_FILE_BYTES, MAX_IMPORT_FILES } from "@/lib/menu-import/fields";
 
-export const ACCEPT = ".xlsx,.xls,.csv,.json";
 const EXT = /\.(xlsx|xls|csv|json)$/i;
 
 /** Browser-side checks before anything is uploaded (the server checks everything again). */

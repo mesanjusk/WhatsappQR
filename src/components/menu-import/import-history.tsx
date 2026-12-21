@@ -8,7 +8,7 @@ import { useIsMobile } from "@/lib/use-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, Skeleton, Table, Td, Th } from "@/components/ui/misc";
-import { addPhotos, checkPhotos, expandZips, PHOTO_ACCEPT, runPhotos, type PhotoSummary } from "./photos-client";
+import { addPhotos, checkPhotos, expandZips, runPhotos, type PhotoSummary } from "./photos-client";
 
 export interface ImportRecord {
   id: string; fileName: string; mode: string; modeLabel: string; status: "running" | "completed" | "failed" | "undone"; createdAt: string; finishedAt?: string | null;
@@ -160,7 +160,6 @@ export function ImportHistory({ importBase, refreshKey, onChanged, canImport = f
       <input
         ref={photoInput}
         type="file"
-        accept={PHOTO_ACCEPT}
         multiple
         className="hidden"
         onChange={(e) => {

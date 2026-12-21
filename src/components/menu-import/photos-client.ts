@@ -6,7 +6,6 @@ import { PHOTO_FILE_RE, photoKey } from "@/lib/menu-import/fields";
 
 export interface PhotoSummary { total: number; done: number; failed: number; links: number; files: string[] }
 
-export const PHOTO_ACCEPT = ".jpg,.jpeg,.png,.webp,.zip";
 const MAX_PHOTO_INPUT = 25 * 1024 * 1024;
 const MAX_PHOTOS = 2000;
 
