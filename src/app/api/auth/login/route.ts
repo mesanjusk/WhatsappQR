@@ -1,44 +1,32 @@
-import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE_NAME, SESSION_TTL_SECONDS, signSessionToken } from "@/lib/auth/jwt";
+import { body, route } from "@/lib/api";
+import { cols } from "@/lib/db";
+import { HttpError } from "@/lib/errors";
+import { rateLimit } from "@/lib/ratelimit";
+import { clientIp, userAgent } from "@/lib/request";
+import { verifyPassword } from "@/lib/auth/password";
+import { createSession } from "@/lib/auth/session";
+import { loginSchema } from "@/lib/validators";
+import { audit } from "@/lib/audit";
 
-export const runtime = "nodejs";
-
-export async function POST(request: Request) {
-  let body: { email?: string; password?: string };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+export const POST = route(async (req) => {
+  const ip = await clientIp();
+  await rateLimit(`login-ip:${ip}`, 30, 15 * 60);
+  const { email, password } = await body(req, loginSchema);
+  await rateLimit(`login-email:${email}`, 10, 15 * 60);
+  const { users, restaurants } = await cols();
+  const user = await users.findOne({ email, deletedAt: null });
+  const ok = await verifyPassword(password, user?.passwordHash);
+  if (!user || !ok || !user.passwordHash) throw new HttpError(401, "Incorrect email or password");
+  if (user.status === "disabled") throw new HttpError(403, "This account has been disabled. Please contact S K Digital.");
+  if (user.status !== "active") throw new HttpError(403, "Please accept your invitation first");
+  if (user.restaurantId) {
+    const r = await restaurants.findOne({ _id: user.restaurantId, deletedAt: null }, { projection: { status: 1 } });
+    if (!r || r.status === "archived") throw new HttpError(403, "This restaurant account is no longer active");
   }
+  await createSession(user, await userAgent());
+  await users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
+  await audit(user, "auth.login", { restaurantId: user.restaurantId });
+  return { ok: true, redirect: user.role === "SUPER_ADMIN" ? "/admin" : "/dashboard" };
+});
 
-  const { email, password } = body;
-  const adminEmail = process.env.ADMIN_EMAIL;
-  const adminPassword = process.env.ADMIN_PASSWORD;
-
-  if (!adminEmail || !adminPassword) {
-    console.error("[Auth] ADMIN_EMAIL / ADMIN_PASSWORD are not configured.");
-    return NextResponse.json({ error: "Server authentication is not configured." }, { status: 500 });
-  }
-
-  if (
-    typeof email !== "string" ||
-    typeof password !== "string" ||
-    email.trim().toLowerCase() !== adminEmail.trim().toLowerCase() ||
-    password !== adminPassword
-  ) {
-    return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
-  }
-
-  const token = await signSessionToken({ email: adminEmail });
-  const store = await cookies();
-  store.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_TTL_SECONDS,
-  });
-
-  return NextResponse.json({ ok: true, email: adminEmail });
-}
+export const dynamic = "force-dynamic";

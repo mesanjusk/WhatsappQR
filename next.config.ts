@@ -1,19 +1,24 @@
 import type { NextConfig } from "next";
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
 const nextConfig: NextConfig = {
-  // whatsapp-web.js / puppeteer / mongoose pull in Node-only native modules.
-  // Keep them out of the client & server webpack bundling and use them only
-  // via require() at runtime inside the Node.js runtime (custom server, API routes).
-  serverExternalPackages: [
-    "whatsapp-web.js",
-    "wwebjs-mongo",
-    "puppeteer",
-    "puppeteer-core",
-    "mongoose",
-    "fs-extra",
-    "archiver",
-    "unzipper",
-  ],
+  poweredByHeader: false,
+  serverExternalPackages: ["sharp", "exceljs", "pdf-lib"],
+  // Fonts used to render vector text in printable QR designs are read from disk at runtime.
+  outputFileTracingIncludes: { "/api/**": ["./src/assets/fonts/**"] },
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
 };
 
 export default nextConfig;
