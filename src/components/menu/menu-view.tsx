@@ -84,6 +84,7 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
 }) {
   const name = tr(item.name, item.translations, lang);
   const control = order && item.isAvailable ? <QtyControl {...order} lang={lang} itemName={name} /> : null;
+  const iconControl = order && item.isAvailable ? <QtyControl {...order} size="icon" lang={lang} itemName={name} /> : null;
   const desc = tr(item.description, item.translations, lang, "description");
   const img = showImages && item.image?.url;
   const dim = !item.isAvailable ? "opacity-55" : "";
@@ -113,17 +114,17 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
     <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border shadow-sm" style={{ background: "var(--m-card)", borderColor: "var(--m-border)" }} data-testid="dish">
       {showImages && (
         <div className="relative">
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("block aspect-square w-full cursor-pointer overflow-hidden", dim)} style={{ background: "color-mix(in srgb, var(--m-primary) 10%, var(--m-card))" }}>
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("block aspect-[5/4] w-full cursor-pointer overflow-hidden", dim)} style={{ background: "color-mix(in srgb, var(--m-primary) 10%, var(--m-card))" }}>
             {img ? (
               <img src={imgUrl(item.image!.url, 320)} alt="" width={200} height={200} loading="lazy" decoding="async" className="size-full object-cover" />
             ) : (
               <span className="flex size-full items-center justify-center text-4xl font-extrabold opacity-30" style={{ color: "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
             )}
           </button>
-          {control && <div className="absolute inset-x-0 -bottom-4 z-[1] flex justify-center">{control}</div>}
+          {iconControl && <div className="absolute bottom-2 left-2 z-[1]">{iconControl}</div>}
         </div>
       )}
-      <button type="button" onClick={() => onOpen(item)} className={cn("flex min-w-0 flex-1 cursor-pointer flex-col p-2.5 text-left transition active:opacity-80", showImages && control && "pt-6", dim)}>
+      <button type="button" onClick={() => onOpen(item)} className={cn("flex min-w-0 flex-1 cursor-pointer flex-col p-2.5 text-left transition active:opacity-80", dim)}>
         <div className="flex flex-wrap items-center gap-1">
           <FoodMark type={item.foodType} size={13} />
           <Tags item={item} lang={lang} />
@@ -132,7 +133,7 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
         <div className="mt-0.5 text-sm"><Price item={item} layout={layout} /></div>
         {showDescriptions && desc && <p className="mt-1 line-clamp-2 text-xs leading-snug opacity-65">{desc}</p>}
       </button>
-      {!showImages && control && <div className="flex justify-center px-2.5 pb-2.5">{control}</div>}
+      {!showImages && iconControl && <div className="px-2.5 pb-2.5">{iconControl}</div>}
     </div>
   );
 }
@@ -319,9 +320,9 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       <div className="h-16 w-full" style={{ background: barBg }}>
         <div className={cn("relative mx-auto flex h-full max-w-3xl items-center gap-3 px-4", narrow && "max-w-none")}>
           {r.logo?.url ? (
-            <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={80} height={80} className="size-20 shrink-0 self-start rounded-2xl border-4 bg-white object-contain shadow-md mt-2" style={{ borderColor: "var(--m-bg)" }} />
+            <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={80} height={80} className="size-12 shrink-0 rounded-xl border-2 border-white/80 bg-white object-contain shadow" />
           ) : (
-            <div className="mt-2 flex size-20 shrink-0 self-start items-center justify-center rounded-2xl border-4 text-3xl font-bold text-white shadow-md" style={{ background: "var(--m-primary)", borderColor: "var(--m-bg)" }}>
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-white/80 text-2xl font-bold text-white shadow" style={{ background: "var(--m-primary)" }}>
               {r.name.charAt(0)}
             </div>
           )}
@@ -366,13 +367,13 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </div>
         </div>
       </div>
-      <div className={cn("mx-auto flex h-7 max-w-3xl items-start justify-end px-4 pt-1.5", narrow && "max-w-none")}>
-        {tableLabel && (
+      {tableLabel && (
+      <div className={cn("mx-auto flex max-w-3xl justify-end px-4 pt-2", narrow && "max-w-none")}>
           <span className="rounded-full px-3 py-0.5 text-sm font-semibold" style={{ background: "var(--m-secondary)", color: "var(--m-on-secondary)" }}>
             {ui(lang, "table")}: {tableLabel}
           </span>
-        )}
       </div>
+      )}
     </header>
   );
 

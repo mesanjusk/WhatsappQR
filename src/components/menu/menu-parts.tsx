@@ -17,8 +17,31 @@ export function track(slug: string, type: "visit" | "category" | "item" | "order
   }
 }
 
-export function QtyControl({ qty, onAdd, onInc, onDec, lang, hasOptions, size = "md", itemName }: { qty: number; onAdd: () => void; onInc: () => void; onDec: () => void; lang: LangCode; hasOptions?: boolean; size?: "md" | "lg"; itemName?: string }) {
+export function QtyControl({ qty, onAdd, onInc, onDec, lang, hasOptions, size = "md", itemName }: { qty: number; onAdd: () => void; onInc: () => void; onDec: () => void; lang: LangCode; hasOptions?: boolean; size?: "md" | "lg" | "icon"; itemName?: string }) {
   const h = size === "lg" ? "h-11" : "h-9";
+  if (size === "icon") {
+    // Compact control for photo cards: a round "+" that becomes − n + once added.
+    if (qty < 1) {
+      return (
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={itemName ? `${ui(lang, "add")} ${itemName}` : ui(lang, "add")}
+          className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 bg-[var(--m-card)] shadow-md active:scale-90"
+          style={{ borderColor: "var(--m-primary)", color: "var(--m-primary)" }}
+        >
+          <Plus className="size-5" strokeWidth={3} />
+        </button>
+      );
+    }
+    return (
+      <div className="inline-flex h-9 items-center rounded-full text-white shadow-md" style={{ background: "var(--m-primary)" }}>
+        <button type="button" onClick={onDec} aria-label={itemName ? `Remove one ${itemName}` : "Decrease quantity"} className="flex size-9 cursor-pointer items-center justify-center active:scale-90"><Minus className="size-4" /></button>
+        <span className="min-w-4 text-center text-sm font-bold tabular-nums" aria-live="polite">{qty}</span>
+        <button type="button" onClick={onInc} disabled={qty >= MAX_QTY} aria-label={itemName ? `Add one ${itemName}` : "Increase quantity"} className="flex size-9 cursor-pointer items-center justify-center active:scale-90 disabled:opacity-50"><Plus className="size-4" /></button>
+      </div>
+    );
+  }
   if (qty < 1) {
     return (
       <button
