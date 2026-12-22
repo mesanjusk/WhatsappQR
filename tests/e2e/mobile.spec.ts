@@ -21,6 +21,13 @@ test("public menu works on a phone: category nav, search, diet filter, item deta
   await expect(sheet.getByText("Half")).toBeVisible();
   await expect(sheet.getByText("₹160")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  // Dish details is a full-screen page: the phone's Back button closes it and stays on the menu.
+  await page.getByText("Dal Tadka").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL(/vanasthali-nagpur/);
 
   // WhatsApp in the top bar; Call in the ⋮ menu – links with correct schemes
   await expect(page.locator('a[href^="https://wa.me/91"]').first()).toBeVisible();

@@ -738,17 +738,19 @@ function ItemSheet({ item, lang, premium, showImages, onClose, ordering, qtyOf, 
   const inCart = options.reduce((n, o) => n + qtyOf(item.id, o.key), 0);
   return (
     <Sheet
+      full
+      dark={premium}
       onClose={onClose}
       label={name}
       footer={canOrder && inCart > 0 ? (
-        <button type="button" onClick={onClose} className="h-12 w-full cursor-pointer rounded-xl font-semibold text-white" style={{ background: "var(--m-primary)" }}>
+        <button type="button" onClick={onClose} className="h-14 w-full cursor-pointer rounded-2xl text-base font-bold" style={{ background: "var(--m-accent)", color: "var(--m-on-accent)" }}>
           {ui(lang, "done")} · {inCart} {ui(lang, "inCart")}
         </button>
       ) : undefined}
     >
-      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 800)} alt={name} className={cn("-mx-5 -mt-5 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video", premium ? "mb-0" : "mb-4")} />}
+      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 800)} alt={name} className={cn("-mx-5 -mt-5 aspect-square max-h-[55dvh] w-[calc(100%+2.5rem)] max-w-none object-cover", premium ? "mb-0" : "mb-4")} />}
       <div
-        className={cn(premium && "relative -mx-5 -mb-5 rounded-t-[28px] px-5 pb-7 pt-6 text-white", premium && showImages && item.image?.url && "-mt-7")}
+        className={cn(premium && "relative -mx-5 -mb-5 min-h-[45dvh] rounded-t-[28px] px-5 pb-7 pt-6 text-white", premium && showImages && item.image?.url && "-mt-7", !(showImages && item.image?.url) && "pt-14")}
         style={premium ? ({ background: PREMIUM.ink, "--m-primary": PREMIUM.gold, "--m-card": "rgba(255,255,255,.04)", "--m-border": "rgba(255,255,255,.18)" } as React.CSSProperties) : undefined}
       >
       <div className="flex items-center gap-2"><span className="rounded-[4px] bg-white p-[2px]"><FoodMark type={item.foodType} /></span><Tags item={item} lang={lang} /></div>

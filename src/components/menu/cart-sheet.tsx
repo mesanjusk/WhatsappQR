@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 import type { PublicItem } from "@/lib/public-menu";
 import type { LangCode } from "@/lib/types";
 import { tr, ui, type UiKey } from "@/lib/i18n";
-import { formatINR } from "@/lib/format";
+import { formatINR, imgUrl } from "@/lib/format";
 import { buildOrderMessage, cartSubtotal, orderLink, validateOrder, type OrderDetails, type OrderingSettings, type ResolvedLine } from "@/lib/ordering";
 import { QtyControl, Sheet, track } from "./menu-parts";
 
@@ -74,6 +74,7 @@ export function CartSheet({
 
   return (
     <Sheet
+      full
       onClose={onClose}
       label={ui(lang, "yourOrder")}
       footer={
@@ -97,24 +98,29 @@ export function CartSheet({
         </div>
       }
     >
-      <h2 className="pr-10 text-2xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "yourOrder")}</h2>
-      <p className="text-sm opacity-70">{restaurantName}</p>
+      <h2 className="pl-14 pt-1 text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "yourOrder")}</h2>
+      <p className="pl-14 text-sm opacity-70">{restaurantName}</p>
 
       {lines.length === 0 ? (
         <p className="py-10 text-center opacity-70">{ui(lang, "emptyCart")}</p>
       ) : (
-        <ul className="mt-4 divide-y rounded-2xl border" style={{ borderColor: "var(--m-border)", background: "var(--m-card)" }}>
+        <ul className="mt-5 space-y-2.5">
           {lines.map((l) => {
             const item = byId.get(l.itemId);
             const name = item ? tr(item.name, item.translations, lang) : l.name;
             return (
-              <li key={`${l.itemId}|${l.variant ?? ""}`} className="flex items-center gap-3 px-3 py-3" style={{ borderColor: "var(--m-border)" }}>
+              <li key={`${l.itemId}|${l.variant ?? ""}`} className="flex items-center gap-3 rounded-[18px] border p-2 pr-3" style={{ borderColor: "var(--m-border)", background: "var(--m-card)" }}>
+                {item?.image?.url ? (
+                  <img src={imgUrl(item.image.url, 160)} alt="" width={60} height={60} loading="lazy" className="size-[60px] shrink-0 rounded-[14px] object-cover" />
+                ) : (
+                  <span className="flex size-[60px] shrink-0 items-center justify-center rounded-[14px] text-xl font-bold" style={{ background: "color-mix(in srgb, var(--m-primary) 8%, var(--m-card))", color: "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</div>
-                  <div className="text-sm opacity-70">{l.variant ? `${l.variant} · ` : ""}{formatINR(l.unit)}</div>
+                  {(l.variant || l.qty > 1) && <div className="text-xs opacity-60">{l.variant ? `${l.variant} · ` : ""}{formatINR(l.unit)}{l.qty > 1 ? ` × ${l.qty}` : ""}</div>}
+                  <b className="text-sm tabular-nums">{formatINR(l.total)}</b>
                 </div>
-                <QtyControl qty={l.qty} lang={lang} itemName={`${name}${l.variant ? ` ${l.variant}` : ""}`} onAdd={() => onQty(l.itemId, l.variant, 1)} onInc={() => onQty(l.itemId, l.variant, l.qty + 1)} onDec={() => onQty(l.itemId, l.variant, l.qty - 1)} />
-                <b className="w-16 shrink-0 text-right tabular-nums">{formatINR(l.total)}</b>
+                <QtyControl qty={l.qty} size="icon" lang={lang} itemName={`${name}${l.variant ? ` ${l.variant}` : ""}`} onAdd={() => onQty(l.itemId, l.variant, 1)} onInc={() => onQty(l.itemId, l.variant, l.qty + 1)} onDec={() => onQty(l.itemId, l.variant, l.qty - 1)} />
               </li>
             );
           })}

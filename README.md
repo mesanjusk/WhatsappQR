@@ -156,6 +156,7 @@ Appearance apply only to the Classic and Minimal list layouts.
 - Top bar: logo, restaurant name, WhatsApp button and a ⋮ menu (About & hours, Call, Directions, Language).
 - Full-width search, then round category pictures (the category image, or its first dish photo). The search and
   categories stay at the top while scrolling; the pictures shrink to category names with an underline on the current one.
+- Dish details and the order are full-screen pages with a back arrow (the phone's Back button closes them too).
 - Dishes show as a two-column card grid: photo box 5:4 (photos are cropped to fit, not changed) with a round + button
   in its bottom-left corner that turns into − n + once added. The logo sits inside the top bar.
 - Order form (WhatsApp ordering) has two fields: **Room no. / Table no. / Name** (filled in from a table QR code) and

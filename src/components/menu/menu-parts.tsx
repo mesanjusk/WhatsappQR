@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import type { LangCode } from "@/lib/types";
 import { ui } from "@/lib/i18n";
 import { MAX_QTY } from "@/lib/ordering";
@@ -65,12 +65,61 @@ export function QtyControl({ qty, onAdd, onInc, onDec, lang, hasOptions, size = 
   );
 }
 
-export function Sheet({ children, onClose, label, footer }: { children: React.ReactNode; onClose: () => void; label: string; footer?: React.ReactNode }) {
+export function Sheet({ children, onClose, label, footer, full, dark }: {
+  children: React.ReactNode; onClose: () => void; label: string; footer?: React.ReactNode;
+  /** Full-screen page (dish details, order) with a back arrow; the phone's Back button closes it too. */
+  full?: boolean;
+  /** Navy page background (premium dish details). */
+  dark?: boolean;
+}) {
+  const close = React.useRef(onClose);
   React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    close.current = onClose;
+  });
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  React.useEffect(() => {
+    if (!full) return;
+    const body = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    let popped = false;
+    window.history.pushState({ skqrSheet: true }, "");
+    const onPop = () => {
+      popped = true;
+      close.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.body.style.overflow = body;
+      window.removeEventListener("popstate", onPop);
+      if (!popped && window.history.state?.skqrSheet) window.history.back();
+    };
+  }, [full]);
+
+  if (full) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={label} style={{ background: dark ? "#1A2235" : "var(--m-bg)", color: dark ? "#fff" : "var(--m-text)" }}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 flex size-10 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur"
+          style={dark ? { background: "rgba(26,34,53,.35)", borderColor: "rgba(255,255,255,.4)", color: "#fff" } : { background: "var(--m-card)", borderColor: "var(--m-border)", color: "var(--m-text)" }}
+        >
+          <ArrowLeft className="size-5" />
+        </button>
+        <div className="mx-auto w-full max-w-lg flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
+        {footer && (
+          <div className="border-t" style={{ borderColor: dark ? "rgba(255,255,255,.12)" : "var(--m-border)", background: dark ? "#1A2235" : "var(--m-bg)" }}>
+            <div className="mx-auto w-full max-w-lg p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label}>
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
