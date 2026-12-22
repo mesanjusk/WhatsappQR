@@ -50,24 +50,22 @@ test("WhatsApp ordering: off by default, owner switches it on, guest orders from
   await page.getByRole("button", { name: /View order/ }).click();
 
   const cart = page.getByRole("dialog", { name: "Your order" });
-  await expect(cart.getByLabel("Table number *")).toHaveValue("Table 1");
-  await expect(cart.getByRole("button", { name: "Dine-in" })).toHaveAttribute("aria-pressed", "true");
+  // Only two fields: room / table / name (filled from the table QR) and instructions.
+  const who = cart.getByLabel("Room no. / Table no. / Name *");
+  await expect(who).toHaveValue("Table 1");
+  await expect(cart.getByRole("textbox")).toHaveCount(2);
+  for (const gone of ["Dine-in", "Takeaway", "Delivery"]) await expect(cart.getByRole("button", { name: gone })).toHaveCount(0);
+  await expect(cart.getByText(/Pay at the restaurant/)).toHaveCount(0);
   await expect(cart.getByText("Delivery within 3 km")).toBeVisible();
 
-  // Name is required
+  // Room / table / name is required
+  await who.fill("");
   await cart.getByRole("button", { name: /Send order on WhatsApp/ }).click();
-  await expect(cart.getByRole("alert")).toHaveText("Please enter your name.");
+  await expect(cart.getByRole("alert")).toHaveText("Please enter your room no., table no. or name.");
 
-  // Delivery needs an address and adds the delivery charge
-  await cart.getByRole("button", { name: "Delivery" }).click();
-  await cart.getByLabel("Your name *").fill("Ravi");
-  await cart.getByRole("button", { name: /Send order on WhatsApp/ }).click();
-  await expect(cart.getByRole("alert")).toHaveText("Please enter your full delivery address.");
-  await expect(cart.getByRole("button", { name: /Send order on WhatsApp/ })).toContainText("₹788");
-
-  // Back to dine-in and send
-  await cart.getByRole("button", { name: "Dine-in" }).click();
-  await cart.getByLabel("Note for the restaurant (optional)").fill("Less spicy");
+  await who.fill("Room 204");
+  await cart.getByLabel("Instructions / Notes").fill("Less spicy");
+  await expect(cart.getByRole("button", { name: /Send order on WhatsApp/ })).toContainText("₹758");
   await cart.getByRole("button", { name: /Send order on WhatsApp/ }).click();
   await expect(cart.getByText(/WhatsApp opened with your order/)).toBeVisible();
 
@@ -77,13 +75,12 @@ test("WhatsApp ordering: off by default, owner switches it on, guest orders from
   expect(url.origin + url.pathname).toBe("https://wa.me/919876543210");
   const text = url.searchParams.get("text")!;
   expect(text).toContain("*New order – Vanasthali Family Restaurant*");
-  expect(text).toContain("Type: Dine-in");
-  expect(text).toContain("Table: Table 1");
-  expect(text).toContain("Name: Ravi");
+  expect(text).toContain("Room / Table / Name: Room 204");
   expect(text).toContain("Paneer Tikka × 2 = ₹598");
   expect(text).toContain("Dal Tadka (Full) × 1 = ₹160");
   expect(text).toContain("*Total: ₹758*");
-  expect(text).toContain("Note: Less spicy");
+  expect(text).toContain("Instructions: Less spicy");
+  expect(text).not.toMatch(/Type:|Phone:/);
 
   await cart.getByRole("button", { name: "Clear order" }).click();
   await expect(page.getByRole("button", { name: /View order/ })).toHaveCount(0);

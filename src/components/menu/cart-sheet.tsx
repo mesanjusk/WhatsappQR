@@ -6,10 +6,7 @@ import type { PublicItem } from "@/lib/public-menu";
 import type { LangCode } from "@/lib/types";
 import { tr, ui, type UiKey } from "@/lib/i18n";
 import { formatINR } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import {
-  buildOrderMessage, cartSubtotal, enabledOrderTypes, orderLink, validateOrder, type OrderDetails, type OrderingSettings, type OrderType, type ResolvedLine,
-} from "@/lib/ordering";
+import { buildOrderMessage, cartSubtotal, orderLink, validateOrder, type OrderDetails, type OrderingSettings, type ResolvedLine } from "@/lib/ordering";
 import { QtyControl, Sheet, track } from "./menu-parts";
 
 const GUEST_KEY = "skqr-guest";
@@ -31,9 +28,7 @@ export function CartSheet({
   onClear: () => void;
   onClose: () => void;
 }) {
-  const types = enabledOrderTypes(settings);
-  const [type, setType] = React.useState<OrderType>(tableLabel && types.includes("dine_in") ? "dine_in" : types[0]);
-  const [d, setD] = React.useState({ name: "", phone: "", table: tableLabel ?? "", address: "", notes: "" });
+  const [d, setD] = React.useState({ who: tableLabel ?? "", notes: "" });
   const [error, setError] = React.useState<string | null>(null);
   const [sent, setSent] = React.useState(false);
   const set = (k: keyof typeof d, v: string) => {
@@ -42,33 +37,32 @@ export function CartSheet({
   };
 
   React.useEffect(() => {
-    if (preview) return;
+    if (preview || tableLabel) return;
     try {
-      const g = JSON.parse(localStorage.getItem(GUEST_KEY) || "{}") as { name?: string; phone?: string; address?: string };
-      // Pre-fill the guest's own details saved on this device (client-only storage).
+      const g = JSON.parse(localStorage.getItem(GUEST_KEY) || "{}") as { who?: string };
+      // Pre-fill what this guest entered last time on this device (client-only storage).
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setD((p) => ({ ...p, name: g.name || p.name, phone: g.phone || p.phone, address: g.address || p.address }));
+      if (g.who) setD((p) => ({ ...p, who: p.who || g.who! }));
     } catch {
       /* ignore */
     }
-  }, [preview]);
+  }, [preview, tableLabel]);
 
   const byId = new Map(items.map((i) => [i.id, i]));
   const subtotal = cartSubtotal(lines);
-  const delivery = type === "delivery" ? settings.deliveryCharge : 0;
-  const details: OrderDetails = { type, name: d.name, phone: d.phone, table: d.table, address: d.address, notes: d.notes };
+  const details: OrderDetails = { who: d.who, notes: d.notes };
   const check = validateOrder(lines, details, settings, openNow);
   const blocking = check.error === "closed" || check.error === "minOrder" || check.error === "empty";
 
   const send = () => {
     if (!check.ok) {
-      const key: Record<string, UiKey> = { name: "errName", table: "errTable", address: "errAddress", empty: "emptyCart", closed: "closedOrderMsg", minOrder: "minOrderMsg" };
+      const key: Record<string, UiKey> = { who: "errWho", empty: "emptyCart", closed: "closedOrderMsg", minOrder: "minOrderMsg" };
       setError(check.error === "minOrder" ? `${ui(lang, "minOrderMsg")} ${formatINR(settings.minOrderAmount)}` : ui(lang, key[check.error!]));
       return;
     }
-    const link = orderLink(settings.whatsappNumber, buildOrderMessage(restaurantName, lines, details, settings));
+    const link = orderLink(settings.whatsappNumber, buildOrderMessage(restaurantName, lines, details));
     if (!preview) {
-      localStorage.setItem(GUEST_KEY, JSON.stringify({ name: d.name.trim(), phone: d.phone.trim(), address: d.address.trim() }));
+      localStorage.setItem(GUEST_KEY, JSON.stringify({ who: d.who.trim() }));
       track(slug, "order", { t: tableCode });
     }
     window.open(link, "_blank", "noopener");
@@ -93,7 +87,7 @@ export function CartSheet({
             className="flex h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl bg-[#25D366] px-4 text-white shadow-lg active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span className="flex items-center gap-2 text-base font-bold"><MessageCircle className="size-5" />{ui(lang, "sendWhatsApp")}</span>
-            <b className="text-base">{formatINR(subtotal + delivery)}</b>
+            <b className="text-base">{formatINR(subtotal)}</b>
           </button>
           {sent && (
             <button type="button" onClick={() => { onClear(); onClose(); }} className="h-11 w-full cursor-pointer rounded-xl border text-sm font-semibold" style={{ borderColor: "var(--m-border)" }}>
@@ -127,64 +121,25 @@ export function CartSheet({
         </ul>
       )}
 
-      {types.length > 1 && (
-        <fieldset className="mt-5">
-          <legend className="mb-2 text-sm font-semibold">{ui(lang, "orderType")}</legend>
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}>
-            {types.map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={type === t}
-                onClick={() => { setType(t); setError(null); }}
-                className="h-11 cursor-pointer rounded-xl border text-sm font-semibold"
-                style={type === t ? { background: "var(--m-primary)", borderColor: "var(--m-primary)", color: "#fff" } : { borderColor: "var(--m-border)", background: "var(--m-card)" }}
-              >
-                {ui(lang, t)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-
       <div className="mt-5 space-y-3">
         <label className="block">
-          <span className="mb-1 block text-sm font-semibold">{ui(lang, "yourName")} *</span>
-          <input className={inputCls} style={inputStyle} value={d.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" maxLength={60} />
+          <span className="mb-1 block text-sm font-semibold">{ui(lang, "whoLabel")} *</span>
+          <input className={inputCls} style={inputStyle} value={d.who} onChange={(e) => set("who", e.target.value)} maxLength={60} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-sm font-semibold">{ui(lang, "phoneOptional")}</span>
-          <input className={inputCls} style={inputStyle} type="tel" inputMode="tel" value={d.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" maxLength={20} />
-        </label>
-        {type === "dine_in" && (
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">{ui(lang, "tableNumber")} *</span>
-            <input className={inputCls} style={inputStyle} value={d.table} onChange={(e) => set("table", e.target.value)} maxLength={30} />
-          </label>
-        )}
-        {type === "delivery" && (
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold">{ui(lang, "deliveryAddress")} *</span>
-            <textarea className={cn(inputCls, "h-24 py-2")} style={inputStyle} value={d.address} onChange={(e) => set("address", e.target.value)} autoComplete="street-address" maxLength={300} />
-          </label>
-        )}
-        <label className="block">
-          <span className="mb-1 block text-sm font-semibold">{ui(lang, "notesOptional")}</span>
-          <input className={inputCls} style={inputStyle} value={d.notes} onChange={(e) => set("notes", e.target.value)} placeholder={ui(lang, "notesPlaceholder")} maxLength={200} />
+          <span className="mb-1 block text-sm font-semibold">{ui(lang, "instructions")}</span>
+          <textarea className={`${inputCls} h-20 py-2`} style={inputStyle} value={d.notes} onChange={(e) => set("notes", e.target.value)} placeholder={ui(lang, "notesPlaceholder")} maxLength={200} />
         </label>
       </div>
 
       <dl className="mt-5 space-y-1 text-sm">
-        <div className="flex justify-between"><dt className="opacity-70">{ui(lang, "subtotal")}</dt><dd className="tabular-nums">{formatINR(subtotal)}</dd></div>
-        {delivery > 0 && <div className="flex justify-between"><dt className="opacity-70">{ui(lang, "deliveryCharge")}</dt><dd className="tabular-nums">{formatINR(delivery)}</dd></div>}
-        <div className="flex justify-between text-base font-bold"><dt>{ui(lang, "total")}</dt><dd className="tabular-nums">{formatINR(subtotal + delivery)}</dd></div>
+        <div className="flex justify-between text-base font-bold"><dt>{ui(lang, "total")}</dt><dd className="tabular-nums">{formatINR(subtotal)}</dd></div>
       </dl>
       {settings.minOrderAmount > 0 && subtotal < settings.minOrderAmount && (
         <p className="mt-3 rounded-lg bg-amber-500/15 px-3 py-2 text-sm">{ui(lang, "minOrderMsg")} {formatINR(settings.minOrderAmount)}</p>
       )}
       {!settings.acceptWhenClosed && !openNow && <p className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600">{ui(lang, "closedOrderMsg")}</p>}
       {settings.note && <p className="mt-3 text-sm opacity-80">{settings.note}</p>}
-      <p className="mt-2 text-xs opacity-60">{ui(lang, "payAtRestaurant")}</p>
     </Sheet>
   );
 }

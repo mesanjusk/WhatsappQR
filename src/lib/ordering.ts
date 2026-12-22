@@ -107,36 +107,22 @@ export function resolveCart(lines: CartLine[], items: OrderableItem[]): Resolved
 export const cartCount = (lines: ResolvedLine[]) => lines.reduce((s, l) => s + l.qty, 0);
 export const cartSubtotal = (lines: ResolvedLine[]) => lines.reduce((s, l) => s + l.total, 0);
 
-const TYPE_LABEL: Record<OrderType, string> = { dine_in: "Dine-in", takeaway: "Takeaway", delivery: "Delivery" };
-
 function money(n: number) {
   return `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
+/** What the guest fills in: who/where the order is for (room no., table no. or name) and optional instructions. */
 export interface OrderDetails {
-  type: OrderType;
-  name: string;
-  phone?: string;
-  table?: string;
-  address?: string;
+  who: string;
   notes?: string;
 }
 
 /** Plain-text order for WhatsApp (item names in the restaurant's base language). */
-export function buildOrderMessage(restaurantName: string, lines: ResolvedLine[], d: OrderDetails, settings: Pick<OrderingSettings, "deliveryCharge">): string {
-  const subtotal = cartSubtotal(lines);
-  const delivery = d.type === "delivery" ? settings.deliveryCharge : 0;
-  const out = [`*New order – ${restaurantName}*`, `Type: ${TYPE_LABEL[d.type]}`];
-  if (d.type === "dine_in" && d.table) out.push(`Table: ${d.table}`);
-  out.push(`Name: ${d.name.trim()}`);
-  if (d.phone?.trim()) out.push(`Phone: ${d.phone.trim()}`);
-  if (d.type === "delivery" && d.address?.trim()) out.push(`Address: ${d.address.trim()}`);
-  out.push("", "*Items*");
+export function buildOrderMessage(restaurantName: string, lines: ResolvedLine[], d: OrderDetails): string {
+  const out = [`*New order – ${restaurantName}*`, `Room / Table / Name: ${d.who.trim()}`, "", "*Items*"];
   lines.forEach((l, i) => out.push(`${i + 1}. ${l.name}${l.variant ? ` (${l.variant})` : ""} × ${l.qty} = ${money(l.total)}`));
-  out.push("", `Subtotal: ${money(subtotal)}`);
-  if (delivery > 0) out.push(`Delivery: ${money(delivery)}`);
-  out.push(`*Total: ${money(subtotal + delivery)}*`);
-  if (d.notes?.trim()) out.push("", `Note: ${d.notes.trim()}`);
+  out.push("", `*Total: ${money(cartSubtotal(lines))}*`);
+  if (d.notes?.trim()) out.push("", `Instructions: ${d.notes.trim()}`);
   out.push("", "Sent from the SK QR Menu. Please confirm my order.");
   return out.join("\n");
 }
@@ -147,15 +133,13 @@ export function orderLink(number: string, message: string): string {
 
 export interface OrderValidation {
   ok: boolean;
-  error?: "empty" | "name" | "table" | "address" | "minOrder" | "closed";
+  error?: "empty" | "who" | "minOrder" | "closed";
 }
 
 export function validateOrder(lines: ResolvedLine[], d: OrderDetails, s: OrderingSettings, openNow: boolean): OrderValidation {
   if (!lines.length) return { ok: false, error: "empty" };
   if (!s.acceptWhenClosed && !openNow) return { ok: false, error: "closed" };
   if (s.minOrderAmount > 0 && cartSubtotal(lines) < s.minOrderAmount) return { ok: false, error: "minOrder" };
-  if (d.name.trim().length < 2) return { ok: false, error: "name" };
-  if (d.type === "dine_in" && !d.table?.trim()) return { ok: false, error: "table" };
-  if (d.type === "delivery" && (d.address?.trim().length ?? 0) < 8) return { ok: false, error: "address" };
+  if (!d.who.trim()) return { ok: false, error: "who" };
   return { ok: true };
 }

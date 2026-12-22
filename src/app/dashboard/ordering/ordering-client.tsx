@@ -41,8 +41,7 @@ export function OrderingClient({ initial, restaurantName, restaurantWhatsapp, ca
       { itemId: "a", variant: null, qty: 2, name: "Paneer Tikka", unit: 260, total: 520 },
       { itemId: "b", variant: "Full", qty: 1, name: "Dal Tadka", unit: 160, total: 160 },
     ],
-    { type: s.dineIn ? "dine_in" : s.takeaway ? "takeaway" : "delivery", name: "Guest name", table: "Table 4", address: "House no., street, area", notes: "Less spicy please" },
-    s,
+    { who: "Room 204", notes: "Less spicy please" },
   );
 
   return (
@@ -77,11 +76,8 @@ export function OrderingClient({ initial, restaurantName, restaurantWhatsapp, ca
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Order types</CardTitle><CardDescription>Choose what guests can order.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Order form</CardTitle><CardDescription>Guests enter their room no., table no. or name, and optional instructions. A table QR code fills in the table.</CardDescription></CardHeader>
             <CardContent className="divide-y">
-              <SwitchRow label="Dine-in" description="Table number is filled in from the table QR code" checked={s.dineIn} onChange={(v) => set("dineIn", v)} disabled={!canEdit} />
-              <SwitchRow label="Takeaway / parcel" checked={s.takeaway} onChange={(v) => set("takeaway", v)} disabled={!canEdit} />
-              <SwitchRow label="Home delivery" description="Guests must enter their address" checked={s.delivery} onChange={(v) => set("delivery", v)} disabled={!canEdit} />
               <SwitchRow label="Accept orders when closed" description="Uses your opening hours from the profile" checked={s.acceptWhenClosed} onChange={(v) => set("acceptWhenClosed", v)} disabled={!canEdit} />
             </CardContent>
           </Card>
@@ -95,10 +91,7 @@ export function OrderingClient({ initial, restaurantName, restaurantWhatsapp, ca
               <Field label="Minimum order (₹)" hint="0 = no minimum">
                 <Input type="number" inputMode="decimal" min={0} value={s.minOrderAmount} onChange={(e) => set("minOrderAmount", e.target.value as unknown as number)} disabled={!canEdit} />
               </Field>
-              <Field label="Delivery charge (₹)" hint="Added to delivery orders">
-                <Input type="number" inputMode="decimal" min={0} value={s.deliveryCharge} onChange={(e) => set("deliveryCharge", e.target.value as unknown as number)} disabled={!canEdit || !s.delivery} />
-              </Field>
-              <Field label="Note for guests" hint="Shown in the cart, e.g. “Delivery within 3 km · 30–40 min”" className="sm:col-span-2">
+              <Field label="Note for guests" hint="Shown in the cart, e.g. “Orders served in 20–30 min”" className="sm:col-span-2">
                 <Textarea value={s.note} maxLength={200} onChange={(e) => set("note", e.target.value)} disabled={!canEdit} />
               </Field>
             </CardContent>

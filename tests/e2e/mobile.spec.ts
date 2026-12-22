@@ -22,7 +22,8 @@ test("public menu works on a phone: category nav, search, diet filter, item deta
   await expect(sheet.getByText("₹160")).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
 
-  // Call / WhatsApp buttons are links with correct schemes
-  await expect(page.locator('a[href^="tel:"]').first()).toBeVisible();
+  // WhatsApp in the top bar; Call in the ⋮ menu – links with correct schemes
   await expect(page.locator('a[href^="https://wa.me/91"]').first()).toBeVisible();
+  await page.getByRole("button", { name: "More options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Call" })).toHaveAttribute("href", /^tel:/);
 });
