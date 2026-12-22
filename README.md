@@ -148,6 +148,11 @@ Uploaded photos are re-encoded to WebP and stored at most 800 px (dishes), 600 p
 
 ## Public menu layout (phone)
 
+**Premium look.** The photo layouts (Cards, Dark, Traditional) all use one premium style: navy `#1A2235`, warm cream
+`#F6F1E9` and gold `#C8A25F`, serif headings (Playfair Display) and Inter for body text. The colours and fonts set in
+Appearance apply only to the Classic and Minimal list layouts.
+
+
 - Top bar: logo, restaurant name, WhatsApp button and a ⋮ menu (About & hours, Call, Directions, Language).
 - Full-width search, then round category pictures (the category image, or its first dish photo). The search and
   categories stay at the top while scrolling; the pictures shrink to category names with an underline on the current one.

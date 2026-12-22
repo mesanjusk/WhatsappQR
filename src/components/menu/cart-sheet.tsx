@@ -97,7 +97,7 @@ export function CartSheet({
         </div>
       }
     >
-      <h2 className="pr-10 text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "yourOrder")}</h2>
+      <h2 className="pr-10 text-2xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "yourOrder")}</h2>
       <p className="text-sm opacity-70">{restaurantName}</p>
 
       {lines.length === 0 ? (
@@ -110,7 +110,7 @@ export function CartSheet({
             return (
               <li key={`${l.itemId}|${l.variant ?? ""}`} className="flex items-center gap-3 px-3 py-3" style={{ borderColor: "var(--m-border)" }}>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{name}</div>
+                  <div className="truncate font-semibold" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</div>
                   <div className="text-sm opacity-70">{l.variant ? `${l.variant} · ` : ""}{formatINR(l.unit)}</div>
                 </div>
                 <QtyControl qty={l.qty} lang={lang} itemName={`${name}${l.variant ? ` ${l.variant}` : ""}`} onAdd={() => onQty(l.itemId, l.variant, 1)} onInc={() => onQty(l.itemId, l.variant, l.qty + 1)} onDec={() => onQty(l.itemId, l.variant, l.qty - 1)} />
