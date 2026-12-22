@@ -5,14 +5,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  BarChart3, Ellipsis, Building2, CreditCard, FileSpreadsheet, FolderTree, Layers, LayoutDashboard, Menu, Moon, PanelLeftClose, PanelLeftOpen,
+  BarChart3, Ellipsis, Building2, CreditCard, FileSpreadsheet, FolderTree, Images, Layers, LayoutDashboard, Menu, Moon, PanelLeftClose, PanelLeftOpen,
   Palette, QrCode, Receipt, Search, Settings, ShoppingBag, Star, Store, Sun, Users, UtensilsCrossed, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "./logout-button";
 
-const ICONS = { BarChart3, Building2, CreditCard, FileSpreadsheet, FolderTree, Layers, LayoutDashboard, Palette, QrCode, Receipt, Settings, ShoppingBag, Star, Store, Users, UtensilsCrossed };
+const ICONS = { BarChart3, Building2, CreditCard, FileSpreadsheet, FolderTree, Images, Layers, LayoutDashboard, Palette, QrCode, Receipt, Settings, ShoppingBag, Star, Store, Users, UtensilsCrossed };
 export type NavItem = {
   href: string;
   label: string;

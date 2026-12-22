@@ -187,7 +187,10 @@ describe.skipIf(!up)("menu import engine (MongoDB)", () => {
       row(5, "Bread", "Butter Roti", "45", { imageUrl: "dal.jpg" }),
     ];
     const plan = await engine.planImport(t, engine.importInputSchema.parse({ rows, mode: "upsert" }));
-    expect(plan.photos).toEqual({ links: 1, files: ["dal.jpg", "Roti.PNG"] });
+    expect(plan.photos).toEqual({ links: 1, files: ["dal.jpg", "Roti.PNG"], skipped: 0, skippedExisting: 0, library: 0, inLibrary: [] });
+    // "Add new dishes only" leaves Dal Tadka alone, so its photo is reported as skipped.
+    const addPlan = await engine.planImport(t, engine.importInputSchema.parse({ rows, mode: "add" }));
+    expect(addPlan.photos).toMatchObject({ skipped: 1, skippedExisting: 1 });
     const res = await run(t, rows, "upsert");
     expect(res.photos).toMatchObject({ total: 4, done: 0, links: 1, files: ["dal.jpg", "Roti.PNG"] });
     // The old photo stays until the new one is saved.
@@ -226,5 +229,61 @@ describe.skipIf(!up)("menu import engine (MongoDB)", () => {
     const t = tenant("Small");
     (t as unknown as { limits: typeof LIMITS }).limits = { ...LIMITS, maxItems: 2 };
     await expect(run(t, [row(2, "A", "1", "1"), row(3, "A", "2", "1"), row(4, "A", "3", "1")])).rejects.toThrow(/allows 2/);
+  });
+
+  it("shares one restaurant's dish photos with others through the photo library", async () => {
+    const lib = await import("@/lib/photo-library");
+    expect(lib.libraryKey("Paneer Tikka")).toBe(lib.libraryKey("paneer-tikka.JPG"));
+    expect(lib.libraryKey("Dal Fry / Dal Jeera")).toBe("dal-fry-dal-jeera");
+    expect(lib.libraryKey("Shakes & Frappe")).toBe("shakes-and-frappe");
+
+    // Restaurant A has photos.
+    const a = tenant("LibA");
+    await run(a, [row(2, "Starters", "Lib Paneer Tikka", "290"), row(3, "Starters", "Lib Veg Roll", "260"), row(4, "Dal", "Lib Dal Tadka", "210")]);
+    const c = await cols();
+    const pic = { url: "/api/media/0123456789abcdef0123abcd", provider: "mongo" as const };
+    await c.menuItems.updateMany({ restaurantId: a.restaurantId, name: { $in: ["Lib Paneer Tikka", "Lib Dal Tadka"] } }, { $set: { image: pic } });
+    const admin = new ObjectId();
+    expect(await lib.addFromRestaurant(a.restaurantId, admin)).toMatchObject({ added: 2, skipped: 0, dishesWithPhotos: 2 });
+    expect(await lib.addFromRestaurant(a.restaurantId, admin)).toMatchObject({ added: 0, skipped: 2 });
+    expect((await lib.searchLibrary("paneer tikka")).photos.map((p) => p.name)).toContain("Lib Paneer Tikka");
+
+    // Restaurant B imports the same dish names without photos: they come from the library.
+    const b = tenant("LibB");
+    const rows = [row(2, "Main", "Lib Paneer Tikka", "300"), row(3, "Main", "Lib Veg Roll", "250"), row(4, "Main", "Lib Kachori", "40", { imageUrl: "lib-dal-tadka.jpg" })];
+    const plan = await engine.planImport(b, engine.importInputSchema.parse({ rows, mode: "upsert" }));
+    expect(plan.photos).toMatchObject({ library: 1, inLibrary: ["lib-dal-tadka.jpg"], files: ["lib-dal-tadka.jpg"] });
+    const off = await engine.planImport(b, engine.importInputSchema.parse({ rows, mode: "upsert", useLibrary: false }));
+    expect(off.photos).toMatchObject({ library: 0, inLibrary: [] });
+
+    const res = await run(b, rows, "upsert");
+    let list = await items(b);
+    expect(list.find((i) => i.name === "Lib Paneer Tikka")!.image).toEqual(pic);
+    expect(list.find((i) => i.name === "Lib Veg Roll")!.image).toBeNull();
+    // The photo file named in the sheet was not chosen: the library photo of that name is used instead.
+    const after = await photosMod.skipMissingFiles(b, new ObjectId(res.importId), ["lib-dal-tadka.jpg"]);
+    expect(after).toMatchObject({ done: 1, failed: 0 });
+    list = await items(b);
+    expect(list.find((i) => i.name === "Lib Kachori")!.image).toEqual(pic);
+
+    // An existing photo is never replaced by the library.
+    const own = { url: "/api/media/0123456789abcdef0123ffff", provider: "mongo" as const };
+    await c.menuItems.updateOne({ restaurantId: b.restaurantId, name: "Lib Paneer Tikka" }, { $set: { image: own, importId: null } });
+    const again = await engine.planImport(b, engine.importInputSchema.parse({ rows: [row(2, "Main", "Lib Paneer Tikka", "310")], mode: "update" }));
+    expect(again.photos.library).toBe(0);
+
+    // Undo puts the dishes back as they were (no library photo left behind).
+    const other = tenant("LibC");
+    const r2 = await run(other, [row(2, "Main", "Lib Paneer Tikka", "300")]);
+    expect((await items(other))[0].image).toEqual(pic);
+    await engine.undoImport(other, new ObjectId(r2.importId), "Test");
+    expect(await items(other)).toHaveLength(0);
+
+    // Renaming and removing.
+    const p = (await lib.searchLibrary("Lib Dal")).photos[0];
+    await lib.renamePhoto(new ObjectId(p.id), "Lib Dal Fry");
+    await expect(lib.renamePhoto(new ObjectId(p.id), "Lib Paneer Tikka")).rejects.toThrow(/already has/);
+    await lib.removePhoto(new ObjectId(p.id));
+    expect((await lib.searchLibrary("Lib Dal")).total).toBe(0);
   });
 });

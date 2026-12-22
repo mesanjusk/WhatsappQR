@@ -3,6 +3,7 @@ import { ObjectId, type AnyBulkWriteOperation, type ClientSession, type Collecti
 import { z } from "zod";
 import { cols, getClient, supportsTransactions } from "../db";
 import { env } from "../env";
+import { libraryByKeys, libraryKey } from "../photo-library";
 import { HttpError } from "../errors";
 import type { TenantContext } from "../auth/guards";
 import type { CategoryDoc, ImageRef, ImportMode, ImportPhoto, MenuImportDoc, MenuItemDoc, SubcategoryDoc } from "../types";
@@ -29,6 +30,8 @@ export const importInputSchema = z.object({
   subcategories: z.array(rawCat.extend({ category: z.string().max(300) })).max(5000).optional().default([]),
   mode: z.enum(["add", "update", "upsert", "replace"]).default("add"),
   fileName: z.string().trim().max(200).optional().default("menu"),
+  /** Fill dishes that have no photo from the shared photo library, matched by dish name. */
+  useLibrary: z.boolean().optional().default(true),
 });
 export type ImportInput = z.infer<typeof importInputSchema>;
 
@@ -69,7 +72,12 @@ export interface ImportPlan {
   };
   limitError: string | null;
   /** Photos that will be saved after the import: how many come from links, and which file names are needed. */
-  photos: { links: number; files: string[] };
+  /**
+   * skipped: photos named for dishes this mode leaves alone (e.g. already on the menu in "add" mode).
+   * library: dishes without a photo that get one from the photo library; inLibrary: photo files that the library
+   * has under the same name (used when the file itself is not chosen).
+   */
+  photos: { links: number; files: string[]; skipped: number; skippedExisting: number; library: number; inLibrary: string[] };
   existing: { cats: CategoryDoc[]; subs: SubcategoryDoc[]; items: MenuItemDoc[] };
 }
 
@@ -235,10 +243,31 @@ export async function planImport(t: TenantContext, input: ImportInput): Promise<
   if (finalItems > t.limits.maxItems) limitError = `This import would bring the menu to ${finalItems} dishes. Your plan allows ${t.limits.maxItems}.`;
   else if (finalCats > t.limits.maxCategories) limitError = `This import would bring the menu to ${finalCats} categories. Your plan allows ${t.limits.maxCategories}.`;
 
+  // Shared photo library: dishes without any photo get the library photo with the same dish name.
+  let libraryFilled = 0;
+  let inLibrary: string[] = [];
+  if (input.useLibrary) {
+    const wantsPhoto = (p: PlannedItem) => !p.item.imageUrl && (p.status === "create" || (p.status === "update" && !p.existing?.image));
+    const fileRefs = planned.filter((p) => (p.status === "create" || p.status === "update") && isPending(p.image) && p.image.pending === "file").map((p) => (p.image as PendingPhotoRef).ref);
+    const lib = await libraryByKeys([...planned.filter(wantsPhoto).map((p) => libraryKey(p.item.name)), ...fileRefs.map(libraryKey)]);
+    for (const p of planned) {
+      const img = wantsPhoto(p) ? lib.get(libraryKey(p.item.name)) : undefined;
+      if (img) {
+        p.image = img;
+        libraryFilled++;
+      }
+    }
+    inLibrary = [...new Set(fileRefs.filter((r) => lib.has(libraryKey(r))))];
+  }
+
   const withPhoto = planned.filter((p) => (p.status === "create" || p.status === "update") && isPending(p.image));
   const photos = {
     links: withPhoto.filter((p) => (p.image as PendingPhotoRef).pending === "url").length,
     files: [...new Set(withPhoto.filter((p) => (p.image as PendingPhotoRef).pending === "file").map((p) => (p.image as PendingPhotoRef).ref))],
+    skipped: planned.filter((p) => (p.status === "duplicate" || p.status === "skip") && isPending(p.image)).length,
+    skippedExisting: planned.filter((p) => p.status === "duplicate" && isPending(p.image)).length,
+    library: libraryFilled,
+    inLibrary,
   };
   return {
     items: planned,
@@ -496,7 +525,7 @@ export async function commitImport(t: TenantContext, input: CommitInput): Promis
     _id: importId, restaurantId: t.restaurantId, key: input.key, fileName: input.fileName || "menu", mode, status: "running",
     createdBy: t.user._id, createdByName: t.user.name, at, createdAt: new Date(), finishedAt: null,
     progress: { done: 0, total: ops.length }, totals, issues: issues.slice(0, 5000), changes: record, transactional, hasBackup: mode === "replace",
-    photos,
+    photos, useLibrary: input.useLibrary,
   };
   // The record (with everything needed to undo) is saved before any menu data is written.
   try {

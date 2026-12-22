@@ -116,12 +116,36 @@ and **Export Menu** (Excel, CSV or JSON). The super admin has the same tools on 
 
   Photos are saved right after the dishes, with a progress bar. Photos that can't be saved are listed in the import report, and
   Import history has **Finish photos** / **Add photos or zip** to complete them later. Undo also puts back a dish's previous photo.
+- In **Add new dishes only** mode, photos for dishes already on the menu are skipped; the preview warns about this and offers
+  to switch to **Update existing dishes** or **Add and update**.
 
 API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restaurants/{id}/import/…`): `POST parse`, `POST preview`,
 `POST commit`, `GET progress?key=`, `GET template?format=`, `GET history`, `GET history/{importId}`, `GET history/{importId}/errors`,
 `GET history/{importId}/backup`, `POST history/{importId}/undo`, `POST history/{importId}/photos`. Export: `GET /api/dashboard/export/menu?format=` and
 `GET /api/admin/restaurants/{id}/export?format=`. New collections: `menuImports`, `menuImportBackups` (indexes are created on start);
 menu documents get an optional `importId`. No new environment variables.
+
+## Photo library (shared dish photos)
+
+S K Digital admins manage one photo library for all restaurants at **Admin → Photo library**:
+
+- **Add photos from a restaurant** copies that restaurant's dish photos into the library, named after the dishes (the
+  photo files are shared, not duplicated). **Upload photos or zip** adds photos named after dishes (`paneer-tikka.jpg`).
+- Photos are matched by dish name, ignoring case, spaces and punctuation (`Paneer Tikka` = `paneer-tikka.jpg`).
+- Restaurants pick library photos with **Choose from photo library** when editing a dish or category.
+- Menu imports fill dishes that have **no photo** from the library (preview shows how many; it can be switched off), and a
+  photo file named in the sheet but not chosen is taken from the library when it has one. Existing photos are never replaced.
+- Removing a photo from the library does not remove it from dishes that use it.
+
+API: `GET/POST /api/admin/photo-library`, `PATCH/DELETE /api/admin/photo-library/{id}` (super admin);
+`GET /api/dashboard/photo-library?q=` (restaurants, read only).
+
+## Images on phones
+
+Uploaded photos are re-encoded to WebP and stored at most 800 px (dishes), 600 px (categories), 1400 px (covers) and
+400 px (logos). The menu asks for the size it shows: `/api/media/{id}?w=320` returns a resized copy (allowed widths in
+`MEDIA_WIDTHS`), cached by the browser and CDN for a year; Cloudinary images use `f_auto,q_auto,w_…`. Dishes show as a
+two-column grid with round category pictures (the category image, or its first dish photo).
 
 ## Scripts
 

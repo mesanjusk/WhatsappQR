@@ -2,7 +2,7 @@ import "server-only";
 import { MongoClient, type Db, ObjectId } from "mongodb";
 import { env } from "./env";
 import type {
-  AuditLogDoc, CategoryDoc, GlobalSettingsDoc, MediaDoc, MenuImportBackupDoc, MenuImportDoc, MenuItemDoc, PaymentDoc, QrCodeDoc, RateLimitDoc,
+  AuditLogDoc, CategoryDoc, GlobalSettingsDoc, MediaDoc, MenuImportBackupDoc, MenuImportDoc, PhotoLibraryDoc, MenuItemDoc, PaymentDoc, QrCodeDoc, RateLimitDoc,
   RestaurantDoc, ScanEventDoc, SessionDoc, SubcategoryDoc, SubscriptionDoc, SubscriptionPlanDoc, ThemeDoc, TokenDoc, UserDoc,
 } from "./types";
 import { ensureIndexes } from "./indexes";
@@ -76,6 +76,7 @@ export async function cols() {
     rateLimits: db.collection<RateLimitDoc>("rateLimits"),
     menuImports: db.collection<MenuImportDoc>("menuImports"),
     menuImportBackups: db.collection<MenuImportBackupDoc>("menuImportBackups"),
+    photoLibrary: db.collection<PhotoLibraryDoc>("photoLibrary"),
   };
 }
 

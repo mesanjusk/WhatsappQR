@@ -62,6 +62,8 @@ export interface MenuImportDoc {
   undoResult?: { removed: number; restored: number; kept: number };
   /** Dish photos given as web links or file names, saved to the dishes after the import itself. */
   photos?: ImportPhoto[];
+  /** False when the import was told not to use the shared photo library. */
+  useLibrary?: boolean;
 }
 
 export interface ImportPhoto {
@@ -73,6 +75,19 @@ export interface ImportPhoto {
   error?: string;
   /** When a worker claimed it (a claim older than a few minutes is retried). */
   claimedAt?: Date;
+}
+
+/** A dish photo shared with every restaurant (S K Digital photo library), matched by dish name. */
+export interface PhotoLibraryDoc {
+  _id: ObjectId;
+  /** Lower-case dish name with words joined by "-" ("paneer-tikka"); one photo per key. */
+  key: string;
+  name: string;
+  image: ImageRef;
+  sourceRestaurantId: ObjectId | null;
+  addedBy: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface MenuImportBackupDoc {

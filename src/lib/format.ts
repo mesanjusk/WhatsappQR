@@ -41,10 +41,18 @@ export function isOpenNow(hours: { open: string; close: string; closedDays: numb
   return o < c ? mins >= o && mins < c : mins >= o || mins < c;
 }
 
+/** Widths the media endpoint resizes to (a short list, so resized copies are cached and reused). */
+export const MEDIA_WIDTHS = [120, 160, 240, 320, 400, 480, 640, 800, 1200] as const;
+
+/** An image URL sized for display at about `width` pixels (Cloudinary transformation or the media endpoint's ?w=). */
 export function imgUrl(url: string | undefined | null, width: number) {
   if (!url) return "";
   if (url.startsWith("https://res.cloudinary.com/") && url.includes("/upload/")) {
     return url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${width}/`);
+  }
+  if (/^\/api\/media\/[a-f\d]{24}$/i.test(url)) {
+    const w = MEDIA_WIDTHS.find((x) => x >= width) ?? MEDIA_WIDTHS[MEDIA_WIDTHS.length - 1];
+    return `${url}?w=${w}`;
   }
   return url;
 }

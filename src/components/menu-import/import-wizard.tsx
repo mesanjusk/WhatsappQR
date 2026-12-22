@@ -33,7 +33,7 @@ interface Summary {
 interface Preview {
   restaurant: string; canReplace: boolean; summary: Summary; rows: { r: number; status: RowStatus; errors: string[]; warnings: string[] }[];
   newCategories: string[]; newSubcategories: { category: string; name: string }[]; limitError: string | null;
-  photos: { links: number; files: string[] };
+  photos: { links: number; files: string[]; skipped: number; skippedExisting: number; library: number; inLibrary: string[] };
 }
 interface Totals { rows: number; items: number; created: number; updated: number; skipped: number; failed: number; deleted: number; categoriesCreated: number; subcategoriesCreated: number }
 interface Result { importId: string; replayed?: boolean; status: string; totals: Totals; photos: PhotoSummary }
@@ -95,6 +95,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
   const [mapping, setMapping] = React.useState<Record<FieldKey, number> | null>(null);
   const [rows, setRows] = React.useState<RawRow[]>([]);
   const [mode, setMode] = React.useState<Mode>("add");
+  const [useLibrary, setUseLibrary] = React.useState(true);
   const [preview, setPreview] = React.useState<Preview | null>(null);
   const [dirty, setDirty] = React.useState(false);
   const [checking, setChecking] = React.useState(false);
@@ -183,7 +184,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
     const seq = ++checkSeq.current;
     setChecking(true);
     try {
-      const p = await api<Preview>(`${importBase}/preview`, { body: { rows: list, categories: parsed.categories, subcategories: parsed.subcategories, mode: m, fileName: parsed.fileName } });
+      const p = await api<Preview>(`${importBase}/preview`, { body: { rows: list, categories: parsed.categories, subcategories: parsed.subcategories, mode: m, fileName: parsed.fileName, useLibrary } });
       if (seq !== checkSeq.current) return;
       setPreview(p);
       setDirty(false);
@@ -192,7 +193,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
     } finally {
       if (seq === checkSeq.current) setChecking(false);
     }
-  }, [importBase, parsed]);
+  }, [importBase, parsed, useLibrary]);
 
   const toPreview = async () => {
     if (!parsed || !mapping || mappingError) return;
@@ -301,7 +302,7 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
     void poll();
     try {
       let res = await api<Result>(`${importBase}/commit`, {
-        body: { rows, categories: parsed.categories, subcategories: parsed.subcategories, mode, fileName: parsed.fileName, key, confirmFoodType: confirmFood, confirmReplace: typed },
+        body: { rows, categories: parsed.categories, subcategories: parsed.subcategories, mode, fileName: parsed.fileName, useLibrary, key, confirmFoodType: confirmFood, confirmReplace: typed },
       });
       stop = true;
       setProgress(null);
@@ -469,16 +470,41 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
           </div>
           {s && <p className="text-sm text-muted-foreground">{s.toCreate} new dish(es) will be added{s.toUpdate ? `, ${s.toUpdate} updated` : ""}{s.skipped ? `, ${s.skipped} skipped (already on the menu)` : ""}{mode === "replace" && s.toDelete ? `, ${s.toDelete} removed` : ""}.</p>}
           {preview?.limitError && <p className="text-sm text-destructive" role="alert">{preview.limitError}</p>}
+          {preview && preview.photos.skippedExisting > 0 && (
+            <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" role="alert" data-testid="photos-skipped">
+              <p className="flex items-center gap-2 font-medium"><ImageIcon className="size-4" /> {preview.photos.skippedExisting} photo(s) will be skipped</p>
+              <p>These photos are for dishes already on your menu, and &quot;Add new dishes only&quot; leaves those dishes unchanged. To add the photos to them, choose &quot;Update existing dishes&quot; (or &quot;Add and update&quot; to also add the new dishes).</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => changeMode("update")}>Switch to Update existing dishes</Button>
+                <Button size="sm" variant="outline" onClick={() => changeMode("upsert")}>Switch to Add and update</Button>
+              </div>
+            </div>
+          )}
+          {preview && (preview.photos.library > 0 || preview.photos.inLibrary.length > 0 || !useLibrary) && (
+            <label className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-sm" data-testid="import-library">
+              <Checkbox className="mt-0.5" checked={useLibrary} onChange={(e) => { setUseLibrary(e.target.checked); setDirty(true); }} />
+              <span>
+                <span className="font-medium">Use the S K Digital photo library</span>
+                <span className="block text-muted-foreground">
+                  {useLibrary
+                    ? `${preview.photos.library} dish(es) without a photo will get one from the library (matched by dish name)${preview.photos.inLibrary.length ? `, and ${preview.photos.inLibrary.length} photo file(s) you don't choose will be taken from it` : ""}.`
+                    : "Dishes without a photo stay without one."}
+                </span>
+              </span>
+            </label>
+          )}
           {preview && (preview.photos.links > 0 || preview.photos.files.length > 0) && (() => {
-            const missing = preview.photos.files.filter((n) => !photoFiles.has(photoKey(n)));
-            const found = preview.photos.files.length - missing.length;
+            const lib = new Set(useLibrary ? preview.photos.inLibrary.map(photoKey) : []);
+            const missing = preview.photos.files.filter((n) => !photoFiles.has(photoKey(n)) && !lib.has(photoKey(n)));
+            const fromLib = preview.photos.files.filter((n) => !photoFiles.has(photoKey(n)) && lib.has(photoKey(n))).length;
+            const found = preview.photos.files.length - missing.length - fromLib;
             return (
               <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm" data-testid="import-photos">
                 <p className="flex items-center gap-2 font-medium"><ImageIcon className="size-4" /> Dish photos</p>
                 {preview.photos.links > 0 && <p>{preview.photos.links} photo(s) will be downloaded from the links in your file after the import.</p>}
                 {preview.photos.files.length > 0 && (
                   <p>
-                    {found} of {preview.photos.files.length} photo file(s) chosen.
+                    {found} of {preview.photos.files.length} photo file(s) chosen{fromLib ? `, ${fromLib} from the photo library` : ""}.
                     {missing.length > 0 && <span className="text-amber-700 dark:text-amber-400"> Missing: {missing.slice(0, 6).join(", ")}{missing.length > 6 ? ` and ${missing.length - 6} more` : ""}. Dishes without their photo are still imported.</span>}
                   </p>
                 )}
