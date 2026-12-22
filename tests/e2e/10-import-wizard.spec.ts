@@ -127,6 +127,7 @@ test("import with a zip of photos: names match without the extension", async ({ 
   await page.goto("/dashboard/manage");
   await page.getByRole("button", { name: "Import Menu" }).click();
   const wizard = page.getByTestId("import-wizard");
+  await expect(wizard.getByTestId("photo-limits")).toContainText("Photos don't count towards the 10 MB");
   await wizard.getByTestId("import-file").setInputFiles([
     { name: "zip.csv", mimeType: "text/csv", buffer: Buffer.from(csv) },
     { name: "photos.zip", mimeType: "application/zip", buffer: zip },

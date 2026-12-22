@@ -399,7 +399,8 @@ export function ImportWizard({ importBase, restaurantName, viewMenuHref, viewMen
             <div className="rounded-full bg-primary/10 p-4 text-primary">{busy ? <RefreshCw className="size-7 animate-spin" /> : <Upload className="size-7" />}</div>
             <div>
               <p className="font-semibold">{busy ? "Reading your file…" : mobile ? "Tap to choose your menu file" : "Drag your menu file here, or click to browse"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together. Dish photos named in the Image URL column (or one .zip of them) can be chosen at the same time, or added in step 3.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Menu file: up to 10 MB and 5,000 dishes. Several JSON files (e.g. categories.json + menuItems.json) can be chosen together.</p>
+              <p className="mt-1 text-sm text-muted-foreground" data-testid="photo-limits">Dish photos: choose them (or one .zip of them) with the menu file, or add them in step 3. Photos don&apos;t count towards the 10 MB – each photo up to 25 MB, a zip up to 1 GB.</p>
             </div>
             <FormatIcons />
           </div>
