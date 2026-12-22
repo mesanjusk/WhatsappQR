@@ -64,9 +64,9 @@ Use one of these:
 
 ## WhatsApp ordering (optional, per restaurant)
 
-Off by default. The owner turns it on in **Dashboard → WhatsApp Ordering** and chooses dine-in / takeaway / delivery,
-the receiving WhatsApp number, minimum order, delivery charge and a note. Guests add dishes (and variants) to a cart
-on the public menu, enter their name (and table or address), and the app opens WhatsApp with the order already typed.
+Off by default. The owner turns it on in **Dashboard → WhatsApp Ordering** and sets the receiving WhatsApp number,
+minimum order and a note. Guests add dishes (and variants) to a cart on the public menu, enter their room no., table no.
+or name (plus optional instructions), and the app opens WhatsApp with the order already typed.
 Nothing is paid online and orders are not stored on the server; only an anonymous "order sent" count appears in analytics.
 Staff cannot change the setting unless they have the profile permission.
 
@@ -144,8 +144,16 @@ API: `GET/POST /api/admin/photo-library`, `PATCH/DELETE /api/admin/photo-library
 
 Uploaded photos are re-encoded to WebP and stored at most 800 px (dishes), 600 px (categories), 1400 px (covers) and
 400 px (logos). The menu asks for the size it shows: `/api/media/{id}?w=320` returns a resized copy (allowed widths in
-`MEDIA_WIDTHS`), cached by the browser and CDN for a year; Cloudinary images use `f_auto,q_auto,w_…`. Dishes show as a
-two-column grid with round category pictures (the category image, or its first dish photo).
+`MEDIA_WIDTHS`), cached by the browser and CDN for a year; Cloudinary images use `f_auto,q_auto,w_…`.
+
+## Public menu layout (phone)
+
+- Top bar: logo, restaurant name, WhatsApp button and a ⋮ menu (About & hours, Call, Directions, Language).
+- Full-width search, then round category pictures (the category image, or its first dish photo). The search and
+  categories stay at the top while scrolling; the pictures shrink to category names with an underline on the current one.
+- Dishes show as a two-column card grid.
+- Order form (WhatsApp ordering) has two fields: **Room no. / Table no. / Name** (filled in from a table QR code) and
+  **Instructions / Notes**.
 
 ## Scripts
 

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Clock, Flame, Info, Leaf, MapPin, MessageCircle, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
+import { BookOpen, Clock, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
@@ -157,6 +157,16 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const [closedCats, setClosedCats] = React.useState<Record<string, boolean>>({});
   const [onlyBest, setOnlyBest] = React.useState(false);
   const [showNav, setShowNav] = React.useState(false);
+  const [showMore, setShowMore] = React.useState(false);
+  // Category pictures shrink to names once the guest scrolls into the dishes (like food apps).
+  const [compact, setCompact] = React.useState(false);
+  React.useEffect(() => {
+    if (preview) return;
+    const onScroll = () => setCompact((c) => (c ? window.scrollY > 40 : window.scrollY > 160));
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [preview]);
   const navRef = React.useRef<HTMLDivElement>(null);
   const ordering = r.ordering;
   const [cart, setCart] = React.useState<CartLine[]>([]);
@@ -295,58 +305,78 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const cover = r.cover?.url;
   const narrow = previewWidth === "mobile";
 
+  const setLanguage = (v: LangCode) => {
+    setLang(v);
+    if (!preview) localStorage.setItem(`skqr-lang-${r.slug}`, v);
+  };
+  const barBg = theme.headerStyle === "cover" && cover
+    ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("${imgUrl(cover, 800)}") center / cover`
+    : `linear-gradient(135deg, ${theme.primaryColor}, ${mix(theme.primaryColor, "#000000", 0.35)})`;
+  const moreItem = "flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold hover:bg-black/5";
+
   const header = (
-    <header className={cn("relative", layout === "traditional" && "pb-2")}>
-      {theme.headerStyle === "cover" && (
-        <div className="relative h-44 w-full overflow-hidden sm:h-60" style={{ background: `linear-gradient(135deg, ${theme.primaryColor}, ${theme.secondaryColor})` }}>
-          {cover && <img src={imgUrl(cover, 800)} alt="" className="size-full object-cover" fetchPriority="high" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-        </div>
-      )}
-      <div className={cn("relative mx-auto max-w-3xl px-4", theme.headerStyle === "cover" ? "-mt-12" : "pt-6", theme.headerStyle === "centered" && "text-center")}>
-        <div className={cn("flex gap-3", theme.headerStyle === "centered" ? "flex-col items-center" : theme.headerStyle === "cover" ? "flex-col items-start" : "items-end")}>
+    <header className="relative">
+      <div className="h-16 w-full" style={{ background: barBg }}>
+        <div className={cn("relative mx-auto flex h-full max-w-3xl items-center gap-3 px-4", narrow && "max-w-none")}>
           {r.logo?.url ? (
-            <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={80} height={80} className="size-20 shrink-0 rounded-2xl border-4 bg-white object-contain shadow-md" style={{ borderColor: "var(--m-bg)" }} />
+            <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={80} height={80} className="size-20 shrink-0 self-start rounded-2xl border-4 bg-white object-contain shadow-md mt-2" style={{ borderColor: "var(--m-bg)" }} />
           ) : (
-            <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl border-4 text-3xl font-bold text-white shadow-md" style={{ background: "var(--m-primary)", borderColor: "var(--m-bg)" }}>
+            <div className="mt-2 flex size-20 shrink-0 self-start items-center justify-center rounded-2xl border-4 text-3xl font-bold text-white shadow-md" style={{ background: "var(--m-primary)", borderColor: "var(--m-bg)" }}>
               {r.name.charAt(0)}
             </div>
           )}
-          <div className="min-w-0 pb-1">
-            <h1 className="text-2xl font-bold leading-tight sm:text-3xl" style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h1>
-            <div className={cn("mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm opacity-80", theme.headerStyle === "centered" && "justify-center")}>
-              {r.type && <span>{r.type}</span>}
-              {r.city && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{r.city}</span>}
-              <span className="inline-flex items-center gap-1">
-                <Clock className="size-3.5" />
-                <b suppressHydrationWarning className={openNow ? "text-green-600" : "text-red-600"}>{openNow ? ui(lang, "open") : ui(lang, "closed")}</b>
-                {to12h(r.hours.open)} – {to12h(r.hours.close)}
-              </span>
-            </div>
-            <div className={cn("mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold", theme.headerStyle === "centered" && "justify-center")}>
-              {allVeg && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-green-600/10 px-2.5 py-1 text-green-700 dark:text-green-400"><Leaf className="size-3.5" />{ui(lang, "pureVeg")}</span>
-              )}
-              <span className="rounded-full px-2.5 py-1" style={{ background: `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`, color: "var(--m-primary)" }}>
-                {menu.items.length} {ui(lang, "dishes")}
-              </span>
-            </div>
+          <h1 className={cn("line-clamp-2 min-w-0 flex-1 font-extrabold leading-tight text-white drop-shadow", r.name.length > 18 ? "text-lg sm:text-2xl" : "text-2xl")} style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h1>
+          {waHref && (
+            <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label={ui(lang, "whatsapp")} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#25D366] text-white shadow">
+              <MessageCircle className="size-5" />
+            </a>
+          )}
+          <div className="relative shrink-0">
+            <button type="button" aria-label="More options" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)} className="flex size-10 cursor-pointer items-center justify-center rounded-xl bg-black/20 text-white">
+              <MoreVertical className="size-5" />
+            </button>
+            {showMore && (
+              <>
+                <div className="fixed inset-0 z-30" aria-hidden onClick={() => setShowMore(false)} />
+                <div role="menu" aria-label="More options" className="absolute right-0 top-12 z-40 w-64 rounded-2xl border p-1.5 shadow-xl" style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}>
+                  <button type="button" role="menuitem" className={moreItem} onClick={() => { setShowMore(false); setShowInfo(true); }}>
+                    <Info className="size-4" />
+                    <span className="flex-1">{ui(lang, "about")}</span>
+                    <b suppressHydrationWarning className={cn("text-xs", openNow ? "text-green-600" : "text-red-600")}>{openNow ? ui(lang, "open") : ui(lang, "closed")}</b>
+                  </button>
+                  {telHref && <a role="menuitem" href={telHref} className={moreItem}><Phone className="size-4" />{ui(lang, "call")}</a>}
+                  {r.mapsUrl && <a role="menuitem" href={r.mapsUrl} target="_blank" rel="noopener noreferrer" className={moreItem}><MapPin className="size-4" />{ui(lang, "directions")}</a>}
+                  {languages.length > 1 && (
+                    <label className="flex h-11 items-center gap-3 px-3 text-sm font-semibold">
+                      <Languages className="size-4 shrink-0" />
+                      <select
+                        aria-label={ui(lang, "language")}
+                        value={lang}
+                        onChange={(e) => { setLanguage(e.target.value as LangCode); setShowMore(false); }}
+                        className="h-9 min-w-0 flex-1 cursor-pointer rounded-lg border px-2 text-sm"
+                        style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}
+                      >
+                        {LANGS.filter((l) => languages.includes(l.code)).map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
+      </div>
+      <div className={cn("mx-auto flex h-7 max-w-3xl items-start justify-end px-4 pt-1.5", narrow && "max-w-none")}>
         {tableLabel && (
-          <div className="mt-3 inline-flex rounded-full px-3 py-1 text-sm font-semibold" style={{ background: "var(--m-secondary)", color: "var(--m-on-secondary)" }}>
+          <span className="rounded-full px-3 py-0.5 text-sm font-semibold" style={{ background: "var(--m-secondary)", color: "var(--m-on-secondary)" }}>
             {ui(lang, "table")}: {tableLabel}
-          </div>
+          </span>
         )}
-        <div className={cn("mt-4 flex flex-wrap gap-2", theme.headerStyle === "centered" && "justify-center")}>
-          {telHref && <a href={telHref} className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white" style={{ background: "var(--m-primary)" }}><Phone className="size-4" />{ui(lang, "call")}</a>}
-          {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-white"><MessageCircle className="size-4" />{ui(lang, "whatsapp")}</a>}
-          {r.mapsUrl && <a href={r.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold" style={{ borderColor: "var(--m-border)" }}><MapPin className="size-4" />{ui(lang, "directions")}</a>}
-          <button type="button" onClick={() => setShowInfo(true)} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold" style={{ borderColor: "var(--m-border)" }}><Info className="size-4" />{ui(lang, "about")}</button>
-        </div>
       </div>
     </header>
   );
+
+  const circles = photoLayout && showImages && !needle;
 
   return (
     <div className={cn(menuFontVars, "min-h-dvh", count > 0 ? "pb-36" : "pb-24", layout === "traditional" && "trad-border")} style={vars}>
@@ -355,105 +385,83 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       )}
       {header}
 
-      <div className={cn("z-20 mt-4 border-b backdrop-blur", preview ? "sticky top-0" : "sticky top-0")} style={{ background: `color-mix(in srgb, ${bg} 92%, transparent)`, borderColor: "var(--m-border)" }}>
-        <div className="mx-auto max-w-3xl px-4 pt-3">
-          <div className="flex gap-2">
-            <label className="relative flex-1">
-              <span className="sr-only">{ui(lang, "search")}</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 opacity-50" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={ui(lang, "search")}
-                className="h-11 w-full rounded-full border pl-9 pr-3 text-base outline-none focus:ring-2"
-                style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}
-              />
-            </label>
-            {languages.length > 1 && (
-              <select
-                aria-label={ui(lang, "language")}
-                value={lang}
-                onChange={(e) => {
-                  const v = e.target.value as LangCode;
-                  setLang(v);
-                  if (!preview) localStorage.setItem(`skqr-lang-${r.slug}`, v);
-                }}
-                className="h-11 cursor-pointer rounded-full border px-3 text-sm font-medium"
-                style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}
-              >
-                {LANGS.filter((l) => languages.includes(l.code)).map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
-              </select>
-            )}
-          </div>
-          {(diets.length > 1 || hasBest) && (
-            <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filters">
-              {(diets.length > 1 ? (["all", ...diets] as const) : []).map((d) => (
+      <div className="sticky top-0 z-20 mt-3 border-b backdrop-blur" style={{ background: `color-mix(in srgb, ${bg} 94%, transparent)`, borderColor: "var(--m-border)" }}>
+        <div className={cn("mx-auto max-w-3xl px-4 pt-3", narrow && "max-w-none")}>
+          <label className="relative block">
+            <span className="sr-only">{ui(lang, "search")}</span>
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 opacity-50" />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={ui(lang, "search")}
+              className="h-12 w-full rounded-full border pl-11 pr-4 text-base shadow-sm outline-none focus:ring-2"
+              style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}
+            />
+          </label>
+          <nav ref={navRef} className="no-scrollbar -mx-4 mt-2 flex gap-1 overflow-x-auto px-3 pb-1" aria-label="Menu categories" data-testid={circles ? "category-circles" : undefined} data-compact={compact || undefined}>
+            {visibleCats.map((c) => {
+              const name = tr(c.name, c.translations, lang);
+              const photo = catPhoto.get(c.id);
+              const active = activeCat === c.id;
+              return (
                 <button
-                  key={d}
+                  key={c.id}
+                  data-cat={c.id}
                   type="button"
-                  aria-pressed={diet === d}
-                  onClick={() => setDiet(d)}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
-                  style={diet === d ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
+                  aria-current={active || undefined}
+                  onClick={() => jump(c.id)}
+                  className={cn("relative flex shrink-0 cursor-pointer flex-col items-center text-center", circles ? "w-[84px] px-1" : "px-3")}
                 >
-                  {d !== "all" && <FoodMark type={d} size={12} />}
-                  {ui(lang, d === "all" ? "all" : d)}
+                  {circles && (
+                    <span
+                      className={cn("block overflow-hidden rounded-full transition-all duration-200", compact ? "mb-0 size-0 opacity-0" : "mb-1.5 size-[72px] border-[3px] shadow-sm")}
+                      style={{ borderColor: active ? "var(--m-primary)" : "transparent", background: "color-mix(in srgb, var(--m-primary) 12%, var(--m-card))" }}
+                    >
+                      {photo ? (
+                        <img src={imgUrl(photo, 160)} alt="" width={72} height={72} loading="lazy" decoding="async" className="size-full object-cover" />
+                      ) : (
+                        <span className="flex size-full items-center justify-center text-2xl font-extrabold" style={{ color: "var(--m-primary)" }}>{name.charAt(0)}</span>
+                      )}
+                    </span>
+                  )}
+                  <span className={cn("line-clamp-2 py-1 text-[13px] font-semibold leading-tight", !active && "opacity-75")} style={active ? { color: "var(--m-primary)" } : undefined}>{name}</span>
+                  <span aria-hidden className={cn("h-[3px] w-10 rounded-full transition-opacity", active && (compact || !circles) ? "opacity-100" : "opacity-0")} style={{ background: "var(--m-primary)" }} />
                 </button>
-              ))}
-              {hasBest && (
-                <button
-                  type="button"
-                  aria-pressed={onlyBest}
-                  onClick={() => setOnlyBest((v) => !v)}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
-                  style={onlyBest ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
-                >
-                  <Star className="size-3.5" />{ui(lang, "bestseller")}
-                </button>
-              )}
-            </div>
-          )}
-          <nav ref={navRef} className="no-scrollbar -mx-4 mt-2 flex gap-1 overflow-x-auto px-4 pb-2" aria-label="Menu categories">
-            {visibleCats.map((c) => (
-              <button
-                key={c.id}
-                data-cat={c.id}
-                type="button"
-                onClick={() => jump(c.id)}
-                className="shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors"
-                style={activeCat === c.id ? { background: "var(--m-primary)", color: "#fff" } : { opacity: 0.75 }}
-              >
-                {tr(c.name, c.translations, lang)}
-              </button>
-            ))}
+              );
+            })}
           </nav>
         </div>
       </div>
 
       <main className={cn("mx-auto max-w-3xl px-4", narrow && "max-w-none")}>
-        {photoLayout && showImages && visibleCats.length > 1 && !needle && (
-          <section className="mt-5" aria-labelledby="cats-h" data-testid="category-circles">
-            <h2 id="cats-h" className="mb-3 text-base font-extrabold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "categories")}</h2>
-            <div className={cn("no-scrollbar -mx-4 grid auto-cols-[76px] grid-flow-col gap-x-3 gap-y-4 overflow-x-auto px-4 pb-1", visibleCats.length > 8 && "grid-rows-2")}>
-              {visibleCats.map((c) => {
-                const name = tr(c.name, c.translations, lang);
-                const photo = catPhoto.get(c.id);
-                return (
-                  <button key={c.id} type="button" onClick={() => jump(c.id)} className="flex w-[76px] cursor-pointer flex-col items-center gap-1.5 text-center">
-                    <span className="block size-[68px] overflow-hidden rounded-full border-2 shadow-sm" style={{ borderColor: activeCat === c.id ? "var(--m-primary)" : "var(--m-border)", background: "color-mix(in srgb, var(--m-primary) 12%, var(--m-card))" }}>
-                      {photo ? (
-                        <img src={imgUrl(photo, 160)} alt="" width={68} height={68} loading="lazy" decoding="async" className="size-full object-cover" />
-                      ) : (
-                        <span className="flex size-full items-center justify-center text-2xl font-extrabold" style={{ color: "var(--m-primary)" }}>{name.charAt(0)}</span>
-                      )}
-                    </span>
-                    <span className="line-clamp-2 text-xs font-semibold leading-tight">{name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+        {(diets.length > 1 || hasBest) && (
+          <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filters">
+            {(diets.length > 1 ? (["all", ...diets] as const) : []).map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={diet === d}
+                onClick={() => setDiet(d)}
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
+                style={diet === d ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
+              >
+                {d !== "all" && <FoodMark type={d} size={12} />}
+                {ui(lang, d === "all" ? "all" : d)}
+              </button>
+            ))}
+            {hasBest && (
+              <button
+                type="button"
+                aria-pressed={onlyBest}
+                onClick={() => setOnlyBest((v) => !v)}
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
+                style={onlyBest ? { background: "var(--m-primary)", color: "#fff", borderColor: "var(--m-primary)" } : { borderColor: "var(--m-border)" }}
+              >
+                <Star className="size-3.5" />{ui(lang, "bestseller")}
+              </button>
+            )}
+          </div>
         )}
 
         {specials.length > 0 && !needle && (
@@ -496,7 +504,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const closed = photoLayout && !!closedCats[c.id] && !needle;
           if (photoLayout) {
             return (
-              <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-44" aria-labelledby={`h-${c.id}`}>
+              <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-36" aria-labelledby={`h-${c.id}`}>
                 <div aria-hidden className="-mx-4 h-2" style={{ background: `color-mix(in srgb, var(--m-border) 70%, transparent)` }} />
                 {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 800)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
                 <button
@@ -530,7 +538,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
             );
           }
           return (
-            <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-44 pt-8" aria-labelledby={`h-${c.id}`}>
+            <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-36 pt-8" aria-labelledby={`h-${c.id}`}>
               {layout === "classic" ? (
                 <div className="mb-3 text-center">
                   <h2 id={`h-${c.id}`} className="inline-flex items-center gap-3 text-xl font-bold uppercase tracking-[0.15em]" style={{ fontFamily: "var(--m-heading-font)", color: "var(--m-primary)" }}>
@@ -651,7 +659,13 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       {showInfo && (
         <Sheet onClose={() => setShowInfo(false)} label={r.name}>
           <h2 className="text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h2>
-          {r.description && <p className="mt-2 text-sm opacity-80">{r.description}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span suppressHydrationWarning className={cn("rounded-full px-2.5 py-1", openNow ? "bg-green-600/10 text-green-700" : "bg-red-600/10 text-red-600")}>{openNow ? ui(lang, "open") : ui(lang, "closed")}</span>
+            {allVeg && <span className="inline-flex items-center gap-1 rounded-full bg-green-600/10 px-2.5 py-1 text-green-700 dark:text-green-400"><Leaf className="size-3.5" />{ui(lang, "pureVeg")}</span>}
+            <span className="rounded-full px-2.5 py-1" style={{ background: `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`, color: "var(--m-primary)" }}>{menu.items.length} {ui(lang, "dishes")}</span>
+            {r.type && <span className="opacity-70">{r.type}</span>}
+          </div>
+          {r.description && <p className="mt-3 text-sm opacity-80">{r.description}</p>}
           <dl className="mt-4 space-y-3 text-sm">
             {(r.address || r.city) && (
               <div className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0" /><span>{[r.address, r.city, r.state, r.pincode].filter(Boolean).join(", ")}</span></div>

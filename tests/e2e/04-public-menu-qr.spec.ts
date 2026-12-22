@@ -95,6 +95,7 @@ test("language switch shows Hindi translation with English fallback", async ({ p
   const tikka = items.find((i) => i.name === "Paneer Tikka")!;
   await json(await api.patch(`/api/dashboard/items/${tikka._id}`, { data: { translations: { hi: { name: "पनीर टिक्का" } } } }));
   await page.goto("/vanasthali");
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel("Language", { exact: true }).selectOption("hi");
   await expect(page.getByText("पनीर टिक्का").first()).toBeVisible();
   await expect(page.getByText("Dal Tadka").first()).toBeVisible(); // fallback

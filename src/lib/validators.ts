@@ -28,8 +28,7 @@ export const orderingSchema = z
     deliveryCharge: price.default(0),
     note: optStr(200),
     acceptWhenClosed: z.boolean().default(false),
-  })
-  .refine((o) => !o.whatsappEnabled || o.dineIn || o.takeaway || o.delivery, { path: ["dineIn"], message: "Choose at least one order type" });
+  });
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (24-hour) format");
 

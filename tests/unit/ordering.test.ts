@@ -56,37 +56,35 @@ describe("WhatsApp ordering", () => {
 
   it("builds a readable WhatsApp message and link", () => {
     const lines = resolveCart([{ itemId: "a", variant: null, qty: 2 }, { itemId: "b", variant: "Half", qty: 1 }], items);
-    const msg = buildOrderMessage("Cafe Mahi", lines, { type: "delivery", name: "Ravi", phone: "98765 43210", address: "12 MG Road, Pune", notes: "Less spicy" }, { deliveryCharge: 30 });
+    const msg = buildOrderMessage("Cafe Mahi", lines, { who: "Room 204", notes: "Less spicy" });
     expect(msg).toContain("*New order – Cafe Mahi*");
-    expect(msg).toContain("Type: Delivery");
+    expect(msg).toContain("Room / Table / Name: Room 204");
     expect(msg).toContain("1. Paneer Tikka × 2 = ₹480");
     expect(msg).toContain("2. Dal Tadka (Half) × 1 = ₹100");
-    expect(msg).toContain("Delivery: ₹30");
-    expect(msg).toContain("*Total: ₹610*");
-    expect(msg).toContain("Address: 12 MG Road, Pune");
+    expect(msg).toContain("*Total: ₹580*");
+    expect(msg).toContain("Instructions: Less spicy");
+    expect(msg).not.toMatch(/Type:|Phone:|Delivery/);
+    expect(buildOrderMessage("Cafe Mahi", lines, { who: "T1", notes: " " })).not.toContain("Instructions");
     const link = orderLink("+91 98765 43210", msg);
     expect(link.startsWith("https://wa.me/919876543210?text=")).toBe(true);
     expect(decodeURIComponent(link.split("text=")[1])).toBe(msg);
   });
 
   it("validates orders", () => {
-    const s = { ...DEFAULT_ORDERING, whatsappEnabled: true, delivery: true, minOrderAmount: 200 };
+    const s = { ...DEFAULT_ORDERING, whatsappEnabled: true, minOrderAmount: 200 };
     const lines = resolveCart([{ itemId: "a", variant: null, qty: 1 }], items);
-    const d = { type: "dine_in" as const, name: "Ravi", table: "T1" };
+    const d = { who: "T1" };
     expect(validateOrder([], d, s, true).error).toBe("empty");
     expect(validateOrder(lines, d, s, true)).toEqual({ ok: true });
     expect(validateOrder(lines, d, s, false).error).toBe("closed");
     expect(validateOrder(lines, d, { ...s, acceptWhenClosed: true }, false).ok).toBe(true);
     expect(validateOrder(lines, d, { ...s, minOrderAmount: 500 }, true).error).toBe("minOrder");
-    expect(validateOrder(lines, { ...d, name: " " }, s, true).error).toBe("name");
-    expect(validateOrder(lines, { ...d, table: "" }, s, true).error).toBe("table");
-    expect(validateOrder(lines, { type: "delivery", name: "Ravi", address: "x" }, s, true).error).toBe("address");
+    expect(validateOrder(lines, { who: "  " }, s, true).error).toBe("who");
   });
 
   it("settings: enabled order types, number formatting and validation", () => {
     expect(enabledOrderTypes({ ...DEFAULT_ORDERING, delivery: true })).toEqual(["dine_in", "takeaway", "delivery"]);
     expect(waDigits("098765 43210")).toBe("919876543210");
-    expect(() => orderingSchema.parse({ ...DEFAULT_ORDERING, whatsappEnabled: true, dineIn: false, takeaway: false, delivery: false })).toThrow();
     expect(() => orderingSchema.parse({ ...DEFAULT_ORDERING, minOrderAmount: -1 })).toThrow();
   });
 });
