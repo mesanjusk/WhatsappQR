@@ -108,33 +108,31 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
     );
   }
 
-  // cards, dark, traditional: food-app list – details on the left, photo with ADD on the right.
+  // cards, dark, traditional: food-app grid card – photo on top with ADD over its edge, details below.
   return (
-    <div className="flex w-full gap-4 border-b border-dashed py-4 last:border-b-0" style={{ borderColor: "var(--m-border)" }} data-testid="dish">
-      <button type="button" onClick={() => onOpen(item)} className={cn("min-w-0 flex-1 cursor-pointer text-left transition active:opacity-80", dim)}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <FoodMark type={item.foodType} size={15} />
-          <Tags item={item} lang={lang} />
-        </div>
-        <h3 className="mt-1 text-base font-bold leading-snug sm:text-[17px]" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
-        <div className="mt-0.5 text-[15px]"><Price item={item} layout={layout} /></div>
-        {showDescriptions && desc && (
-          <p className="mt-1.5 text-sm leading-snug opacity-65">
-            <span className="line-clamp-2">{desc}</span>
-            {desc.length > 90 && <span className="font-semibold opacity-90">{ui(lang, "more")}</span>}
-          </p>
-        )}
-      </button>
-      {(img || control) && (
-        <div className={cn("relative flex w-[118px] shrink-0 flex-col items-center sm:w-[136px]", !img && "justify-center")}>
-          {img && (
-            <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("relative aspect-square w-full cursor-pointer overflow-hidden rounded-2xl bg-black/5 shadow-sm", dim)}>
-              <img src={imgUrl(item.image!.url, 280)} alt="" width={136} height={136} loading="lazy" decoding="async" className="size-full object-cover" />
-            </button>
-          )}
-          {control && <div className={cn("relative z-[1]", img && "-mt-5")}>{control}</div>}
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border shadow-sm" style={{ background: "var(--m-card)", borderColor: "var(--m-border)" }} data-testid="dish">
+      {showImages && (
+        <div className="relative">
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("block aspect-square w-full cursor-pointer overflow-hidden", dim)} style={{ background: "color-mix(in srgb, var(--m-primary) 10%, var(--m-card))" }}>
+            {img ? (
+              <img src={imgUrl(item.image!.url, 320)} alt="" width={200} height={200} loading="lazy" decoding="async" className="size-full object-cover" />
+            ) : (
+              <span className="flex size-full items-center justify-center text-4xl font-extrabold opacity-30" style={{ color: "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
+            )}
+          </button>
+          {control && <div className="absolute inset-x-0 -bottom-4 z-[1] flex justify-center">{control}</div>}
         </div>
       )}
+      <button type="button" onClick={() => onOpen(item)} className={cn("flex min-w-0 flex-1 cursor-pointer flex-col p-2.5 text-left transition active:opacity-80", showImages && control && "pt-6", dim)}>
+        <div className="flex flex-wrap items-center gap-1">
+          <FoodMark type={item.foodType} size={13} />
+          <Tags item={item} lang={lang} />
+        </div>
+        <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug sm:text-[15px]" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
+        <div className="mt-0.5 text-sm"><Price item={item} layout={layout} /></div>
+        {showDescriptions && desc && <p className="mt-1 line-clamp-2 text-xs leading-snug opacity-65">{desc}</p>}
+      </button>
+      {!showImages && control && <div className="flex justify-center px-2.5 pb-2.5">{control}</div>}
     </div>
   );
 }
@@ -241,6 +239,15 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const allVeg = menu.items.length > 0 && menu.items.every((i) => i.foodType === "veg");
   const hasBest = menu.items.some((i) => i.isBestseller);
   const photoLayout = layout !== "classic" && layout !== "minimal";
+  // Round category pictures: the category's own image, otherwise its first dish photo.
+  const catPhoto = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of menu.categories) {
+      const u = c.image?.url ?? menu.items.find((i) => i.categoryId === c.id && i.image?.url)?.image?.url;
+      if (u) m.set(c.id, u);
+    }
+    return m;
+  }, [menu]);
 
   // Scroll spy for the sticky category bar.
   React.useEffect(() => {
@@ -292,7 +299,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
     <header className={cn("relative", layout === "traditional" && "pb-2")}>
       {theme.headerStyle === "cover" && (
         <div className="relative h-44 w-full overflow-hidden sm:h-60" style={{ background: `linear-gradient(135deg, ${theme.primaryColor}, ${theme.secondaryColor})` }}>
-          {cover && <img src={imgUrl(cover, 1200)} alt="" className="size-full object-cover" fetchPriority="high" />}
+          {cover && <img src={imgUrl(cover, 800)} alt="" className="size-full object-cover" fetchPriority="high" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
         </div>
       )}
@@ -425,6 +432,30 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       </div>
 
       <main className={cn("mx-auto max-w-3xl px-4", narrow && "max-w-none")}>
+        {photoLayout && showImages && visibleCats.length > 1 && !needle && (
+          <section className="mt-5" aria-labelledby="cats-h" data-testid="category-circles">
+            <h2 id="cats-h" className="mb-3 text-base font-extrabold" style={{ fontFamily: "var(--m-heading-font)" }}>{ui(lang, "categories")}</h2>
+            <div className={cn("no-scrollbar -mx-4 grid auto-cols-[76px] grid-flow-col gap-x-3 gap-y-4 overflow-x-auto px-4 pb-1", visibleCats.length > 8 && "grid-rows-2")}>
+              {visibleCats.map((c) => {
+                const name = tr(c.name, c.translations, lang);
+                const photo = catPhoto.get(c.id);
+                return (
+                  <button key={c.id} type="button" onClick={() => jump(c.id)} className="flex w-[76px] cursor-pointer flex-col items-center gap-1.5 text-center">
+                    <span className="block size-[68px] overflow-hidden rounded-full border-2 shadow-sm" style={{ borderColor: activeCat === c.id ? "var(--m-primary)" : "var(--m-border)", background: "color-mix(in srgb, var(--m-primary) 12%, var(--m-card))" }}>
+                      {photo ? (
+                        <img src={imgUrl(photo, 160)} alt="" width={68} height={68} loading="lazy" decoding="async" className="size-full object-cover" />
+                      ) : (
+                        <span className="flex size-full items-center justify-center text-2xl font-extrabold" style={{ color: "var(--m-primary)" }}>{name.charAt(0)}</span>
+                      )}
+                    </span>
+                    <span className="line-clamp-2 text-xs font-semibold leading-tight">{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {specials.length > 0 && !needle && (
           <section className="mt-6" aria-labelledby="specials-h">
             <h2 id="specials-h" className="mb-3 flex items-center gap-2 text-lg font-bold" style={{ fontFamily: "var(--m-heading-font)", color: "var(--m-primary)" }}>
@@ -434,7 +465,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               {specials.map((i) => (
                 <button key={i.id} type="button" onClick={() => open(i)} className="w-56 shrink-0 cursor-pointer snap-start overflow-hidden rounded-2xl text-left shadow-sm" style={{ background: "var(--m-card)", border: "1px solid var(--m-border)" }}>
                   {showImages && i.image?.url ? (
-                    <img src={imgUrl(i.image.url, 480)} alt="" loading="lazy" className="h-32 w-full object-cover" />
+                    <img src={imgUrl(i.image.url, 320)} alt="" loading="lazy" className="h-32 w-full object-cover" />
                   ) : (
                     <div className="h-2" style={{ background: "var(--m-secondary)" }} />
                   )}
@@ -458,7 +489,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const groups = c.subcategories.map((s) => ({ s, items: catItems.filter((i) => i.subcategoryId === s.id) })).filter((g) => g.items.length);
           const desc = tr(c.description, c.translations, lang, "description");
           const list = (items: PublicItem[]) => (
-            <div>
+            <div className={cn(photoLayout && "grid grid-cols-2 gap-3 py-3 sm:grid-cols-3", photoLayout && narrow && "sm:grid-cols-2")}>
               {items.map((i) => <ItemRow key={i.id} item={i} lang={lang} layout={layout} showImages={showImages} showDescriptions={theme.showDescriptions} onOpen={open} order={orderFor(i)} />)}
             </div>
           );
@@ -467,7 +498,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
             return (
               <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-44" aria-labelledby={`h-${c.id}`}>
                 <div aria-hidden className="-mx-4 h-2" style={{ background: `color-mix(in srgb, var(--m-border) 70%, transparent)` }} />
-                {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 900)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
+                {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 800)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
                 <button
                   type="button"
                   aria-expanded={!closed}
@@ -660,7 +691,7 @@ function ItemSheet({ item, lang, showImages, onClose, ordering, qtyOf, setQty }:
         </button>
       ) : undefined}
     >
-      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 900)} alt={name} className="-mx-5 -mt-5 mb-4 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video" />}
+      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 800)} alt={name} className="-mx-5 -mt-5 mb-4 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video" />}
       <div className="flex items-center gap-2"><FoodMark type={item.foodType} /><Tags item={item} lang={lang} /></div>
       <h2 className="mt-2 text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h2>
       {lang !== "en" && name !== item.name && <p className="text-sm opacity-60">{item.name}</p>}

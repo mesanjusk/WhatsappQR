@@ -18,7 +18,8 @@ function sniffImage(buf: Buffer): "image/jpeg" | "image/png" | "image/webp" | nu
 }
 
 export type UploadKind = "logo" | "cover" | "category" | "item";
-const MAX_DIM: Record<UploadKind, number> = { logo: 600, cover: 1800, category: 900, item: 1200 };
+// Menus are opened on phones: dish photos show at most ~400 px wide (×2 for sharp screens), so 800 px is plenty.
+const MAX_DIM: Record<UploadKind, number> = { logo: 400, cover: 1400, category: 600, item: 800 };
 
 /**
  * Validates by magic bytes (not the client-supplied type), re-encodes with
@@ -32,7 +33,7 @@ export async function storeImage(input: Buffer, kind: UploadKind, restaurantId: 
   try {
     const dim = MAX_DIM[kind];
     const pipeline = sharp(input, { limitInputPixels: 40_000_000 }).rotate().resize({ width: dim, height: dim, fit: "inside", withoutEnlargement: true });
-    processed = kind === "logo" ? await pipeline.png({ compressionLevel: 9 }).toBuffer() : await pipeline.webp({ quality: 80 }).toBuffer();
+    processed = kind === "logo" ? await pipeline.png({ compressionLevel: 9 }).toBuffer() : await pipeline.webp({ quality: 72, effort: 5 }).toBuffer();
   } catch {
     throw badRequest("The image could not be processed. Please try another file.");
   }

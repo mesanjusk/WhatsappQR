@@ -68,7 +68,7 @@ export function ItemEditor({ draft, setDraft, cats, subs, multilingual }: {
             </div>
           </Field>
           <Field label="Description" className="sm:col-span-2"><Textarea value={draft.description} onChange={(e) => set("description", e.target.value)} placeholder="Short, appetising description" /></Field>
-          <div className="sm:col-span-2"><ImageUpload kind="item" label="Food photo" value={draft.image} onChange={(image) => set("image", image)} /></div>
+          <div className="sm:col-span-2"><ImageUpload kind="item" label="Food photo" value={draft.image} onChange={(image) => set("image", image)} library suggest={draft.name} /></div>
         </div>
       )}
       {tab === "price" && (

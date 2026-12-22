@@ -10,6 +10,7 @@ const nav: NavItem[] = [
   { href: "/admin/restaurants", label: "Restaurants", icon: "Store", tab: true },
   { href: "/admin/subscriptions", label: "Subscriptions", short: "Plans", icon: "CreditCard", tab: true },
   { href: "/admin/analytics", label: "Analytics", icon: "BarChart3", tab: true },
+  { href: "/admin/photo-library", label: "Photo library", icon: "Images" },
   { href: "/admin/settings", label: "Settings", icon: "Settings" },
 ];
 

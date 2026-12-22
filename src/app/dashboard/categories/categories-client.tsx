@@ -113,7 +113,7 @@ export function CategoriesClient({ canEdit }: { canEdit: boolean }) {
           <div className="space-y-4">
             <Field label="Category name *"><Input autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Starters" /></Field>
             <Field label="Description (optional)"><Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></Field>
-            <ImageUpload kind="category" label="Category image (optional)" value={draft.image} onChange={(image) => setDraft({ ...draft, image })} />
+            <ImageUpload kind="category" label="Category image (optional)" library suggest={draft.name} value={draft.image} onChange={(image) => setDraft({ ...draft, image })} />
             <TranslationsFields value={draft.translations} onChange={(translations) => setDraft({ ...draft, translations })} withDescription />
             <label className="flex items-center gap-3 text-sm"><Switch checked={draft.isActive} onChange={(isActive) => setDraft({ ...draft, isActive })} /> Visible to customers</label>
           </div>

@@ -74,6 +74,10 @@ export async function ensureIndexes(db: Db) {
       { key: { restaurantId: 1, createdAt: -1 } },
     ]),
     db.collection("menuImportBackups").createIndexes([{ key: { importId: 1 } }, { key: { restaurantId: 1 } }]),
+    db.collection("photoLibrary").createIndexes([
+      { key: { key: 1 }, name: "library_key_unique", unique: true },
+      { key: { createdAt: -1 } },
+    ]),
     db.collection("sessions").createIndexes([
       { key: { tokenHash: 1 }, unique: true },
       { key: { userId: 1 } },

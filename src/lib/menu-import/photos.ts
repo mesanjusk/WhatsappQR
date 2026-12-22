@@ -10,6 +10,7 @@ import type { TenantContext } from "../auth/guards";
 import type { ImportPhoto, MenuImportDoc } from "../types";
 import { photoKey } from "./fields";
 import { photoSummary } from "./engine";
+import { libraryByKeys, libraryKey } from "../photo-library";
 
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 4;
@@ -206,14 +207,23 @@ export async function attachFilePhoto(t: TenantContext, importId: ObjectId, file
   return summary(importId);
 }
 
-/** Marks file photos the person did not choose as failed, so the import is not left waiting for them. */
+/**
+ * File photos the person did not choose: the shared photo library's photo of the same name is used when there is
+ * one (unless the import said not to); the rest are marked as failed, so the import is not left waiting for them.
+ */
 export async function skipMissingFiles(t: TenantContext, importId: ObjectId, names: string[]) {
   const d = await loadImport(t, importId);
   const keys = new Set(names.map(photoKey));
   const list = d.photos ?? [];
+  const lib = d.useLibrary === false ? new Map() : await libraryByKeys(list.filter((p) => p.source === "file").map((p) => libraryKey(p.ref)));
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
-    if (p.source === "file" && p.status === "pending" && keys.has(photoKey(p.ref))) await mark(importId, i, { status: "failed", error: "The photo file was not chosen" });
+    if (p.source !== "file" || p.status !== "pending" || !keys.has(photoKey(p.ref))) continue;
+    const img = lib.get(libraryKey(p.ref));
+    if (img) {
+      const ok = await attach(t, p.itemId, img);
+      await mark(importId, i, ok ? { status: "done" } : { status: "failed", error: "The dish was deleted" });
+    } else await mark(importId, i, { status: "failed", error: "The photo file was not chosen" });
   }
   return summary(importId);
 }

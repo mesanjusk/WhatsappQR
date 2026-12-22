@@ -28,7 +28,7 @@ const UI = {
     call: "Call", whatsapp: "WhatsApp", directions: "Directions", open: "Open", closed: "Closed", hours: "Hours",
     noResults: "No dishes match your search.", about: "About", poweredBy: "Powered by", table: "Table",
     language: "Language", items: "items", unavailableTitle: "Menu temporarily unavailable",
-    unavailableBody: "This menu is not available right now. Please ask the staff for assistance.", closedToday: "Closed today", menu: "Menu", pureVeg: "Pure Veg", more: "more", dishes: "dishes", browseMenu: "Browse menu",
+    unavailableBody: "This menu is not available right now. Please ask the staff for assistance.", closedToday: "Closed today", menu: "Menu", pureVeg: "Pure Veg", more: "more", dishes: "dishes", browseMenu: "Browse menu", categories: "Categories",
   },
   hi: {
     add: "जोड़ें", options: "विकल्प", yourOrder: "आपका ऑर्डर", viewOrder: "ऑर्डर देखें", subtotal: "उप-योग", total: "कुल",
@@ -44,7 +44,7 @@ const UI = {
     call: "कॉल करें", whatsapp: "व्हाट्सऐप", directions: "रास्ता", open: "खुला", closed: "बंद", hours: "समय",
     noResults: "कोई व्यंजन नहीं मिला।", about: "जानकारी", poweredBy: "द्वारा संचालित", table: "टेबल",
     language: "भाषा", items: "व्यंजन", unavailableTitle: "मेनू अस्थायी रूप से उपलब्ध नहीं है",
-    unavailableBody: "यह मेनू अभी उपलब्ध नहीं है। कृपया स्टाफ से संपर्क करें।", closedToday: "आज बंद", menu: "मेनू", pureVeg: "शुद्ध शाकाहारी", more: "और पढ़ें", dishes: "व्यंजन", browseMenu: "मेनू देखें",
+    unavailableBody: "यह मेनू अभी उपलब्ध नहीं है। कृपया स्टाफ से संपर्क करें।", closedToday: "आज बंद", menu: "मेनू", pureVeg: "शुद्ध शाकाहारी", more: "और पढ़ें", dishes: "व्यंजन", browseMenu: "मेनू देखें", categories: "श्रेणियाँ",
   },
   mr: {
     add: "जोडा", options: "पर्याय", yourOrder: "तुमची ऑर्डर", viewOrder: "ऑर्डर पहा", subtotal: "उप-एकूण", total: "एकूण",
@@ -60,7 +60,7 @@ const UI = {
     call: "कॉल करा", whatsapp: "व्हॉट्सॲप", directions: "दिशा", open: "उघडे", closed: "बंद", hours: "वेळ",
     noResults: "कोणताही पदार्थ सापडला नाही.", about: "माहिती", poweredBy: "द्वारे संचालित", table: "टेबल",
     language: "भाषा", items: "पदार्थ", unavailableTitle: "मेनू तात्पुरता उपलब्ध नाही",
-    unavailableBody: "हा मेनू सध्या उपलब्ध नाही. कृपया कर्मचाऱ्यांशी संपर्क साधा.", closedToday: "आज बंद", menu: "मेनू", pureVeg: "शुद्ध शाकाहारी", more: "अधिक", dishes: "पदार्थ", browseMenu: "मेनू पहा",
+    unavailableBody: "हा मेनू सध्या उपलब्ध नाही. कृपया कर्मचाऱ्यांशी संपर्क साधा.", closedToday: "आज बंद", menu: "मेनू", pureVeg: "शुद्ध शाकाहारी", more: "अधिक", dishes: "पदार्थ", browseMenu: "मेनू पहा", categories: "श्रेणी",
   },
 } as const;
 
