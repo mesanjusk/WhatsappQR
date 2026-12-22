@@ -27,15 +27,15 @@ export function QtyControl({ qty, onAdd, onInc, onDec, lang, hasOptions, size = 
           type="button"
           onClick={onAdd}
           aria-label={itemName ? `${ui(lang, "add")} ${itemName}` : ui(lang, "add")}
-          className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 bg-[var(--m-card)] shadow-md active:scale-90"
-          style={{ borderColor: "var(--m-primary)", color: "var(--m-primary)" }}
+          className="flex size-[34px] cursor-pointer items-center justify-center rounded-full text-white shadow-[0_4px_10px_rgba(26,34,53,0.3)] active:scale-90"
+          style={{ background: "var(--m-primary)" }}
         >
-          <Plus className="size-5" strokeWidth={3} />
+          <Plus className="size-5" strokeWidth={2.5} />
         </button>
       );
     }
     return (
-      <div className="inline-flex h-9 items-center rounded-full text-white shadow-md" style={{ background: "var(--m-primary)" }}>
+      <div className="inline-flex h-[34px] items-center rounded-full font-bold shadow-md" style={{ background: "var(--m-accent, var(--m-primary))", color: "var(--m-on-accent, #fff)" }}>
         <button type="button" onClick={onDec} aria-label={itemName ? `Remove one ${itemName}` : "Decrease quantity"} className="flex size-9 cursor-pointer items-center justify-center active:scale-90"><Minus className="size-4" /></button>
         <span className="min-w-4 text-center text-sm font-bold tabular-nums" aria-live="polite">{qty}</span>
         <button type="button" onClick={onInc} disabled={qty >= MAX_QTY} aria-label={itemName ? `Add one ${itemName}` : "Increase quantity"} className="flex size-9 cursor-pointer items-center justify-center active:scale-90 disabled:opacity-50"><Plus className="size-4" /></button>

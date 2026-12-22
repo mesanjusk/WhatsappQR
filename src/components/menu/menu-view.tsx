@@ -14,6 +14,9 @@ import { CartSheet } from "./cart-sheet";
 import { QtyControl, Sheet, track } from "./menu-parts";
 import { menuFontVars } from "./menu-fonts";
 
+/** Premium look palette (photo layouts). */
+const PREMIUM = { ink: "#1A2235", gold: "#C8A25F", cream: "#F6F1E9", card: "#FFFDF9", line: "#ECE3D3" };
+
 const FONT_VAR: Record<string, string> = { modern: "var(--mf-modern)", elegant: "var(--mf-elegant)", friendly: "var(--mf-friendly)", classic: "var(--mf-classic)" };
 
 function mix(hex: string, other: string, amount: number) {
@@ -53,16 +56,16 @@ function Price({ item, layout }: { item: Pick<PublicItem, "price" | "discountPri
   );
 }
 
-function Tags({ item, lang }: { item: PublicItem; lang: LangCode }) {
+function Tags({ item, lang, noBadges }: { item: PublicItem; lang: LangCode; noBadges?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {!item.isAvailable && <span className="rounded bg-zinc-500/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide opacity-80">{ui(lang, "soldOut")}</span>}
-      {item.isBestseller && (
+      {item.isBestseller && !noBadges && (
         <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: "var(--m-secondary)", color: "var(--m-on-secondary)" }}>
           <Star className="size-3" /> {ui(lang, "bestseller")}
         </span>
       )}
-      {item.isChefSpecial && (
+      {item.isChefSpecial && !noBadges && (
         <span className="inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px] font-semibold" style={{ borderColor: "var(--m-primary)", color: "var(--m-primary)" }}>
           <ChefHat className="size-3" /> {ui(lang, "chefSpecial")}
         </span>
@@ -109,31 +112,36 @@ function ItemRow({ item, lang, layout, showImages, showDescriptions, onOpen, ord
     );
   }
 
-  // cards, dark, traditional: food-app grid card – photo on top with ADD over its edge, details below.
+  // cards, dark, traditional: premium grid card – framed photo with veg mark, badge and a round + over its corner.
+  const badge = item.isBestseller ? ui(lang, "bestseller") : item.isChefSpecial ? ui(lang, "chefSpecial") : null;
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border shadow-sm" style={{ background: "var(--m-card)", borderColor: "var(--m-border)" }} data-testid="dish">
+    <div className="flex min-w-0 flex-col rounded-[20px] border p-1.5 shadow-[0_6px_18px_rgba(26,34,53,0.08)]" style={{ background: "var(--m-card)", borderColor: "var(--m-border)" }} data-testid="dish">
       {showImages && (
         <div className="relative">
-          <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("block aspect-[5/4] w-full cursor-pointer overflow-hidden", dim)} style={{ background: "color-mix(in srgb, var(--m-primary) 10%, var(--m-card))" }}>
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => onOpen(item)} className={cn("block aspect-[5/4] w-full cursor-pointer overflow-hidden rounded-[15px]", dim)} style={{ background: "color-mix(in srgb, var(--m-primary) 8%, var(--m-card))" }}>
             {img ? (
-              <img src={imgUrl(item.image!.url, 320)} alt="" width={200} height={200} loading="lazy" decoding="async" className="size-full object-cover" />
+              <img src={imgUrl(item.image!.url, 320)} alt="" width={200} height={160} loading="lazy" decoding="async" className="size-full object-cover" />
             ) : (
-              <span className="flex size-full items-center justify-center text-4xl font-extrabold opacity-30" style={{ color: "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
+              <span className="flex size-full items-center justify-center text-4xl font-bold opacity-30" style={{ color: "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
             )}
           </button>
-          {iconControl && <div className="absolute bottom-2 left-2 z-[1]">{iconControl}</div>}
+          <span className="pointer-events-none absolute left-2 top-2 flex rounded-[4px] bg-white p-[2px] shadow-sm"><FoodMark type={item.foodType} size={13} /></span>
+          {badge && (
+            <span className="pointer-events-none absolute right-2 top-2 max-w-[70%] truncate rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em]" style={{ background: "color-mix(in srgb, var(--m-primary) 88%, transparent)", color: "var(--m-accent)" }}>
+              {badge}
+            </span>
+          )}
+          {iconControl && <div className="absolute -bottom-4 left-2 z-[1] rounded-full p-[3px]" style={{ background: "var(--m-card)" }}>{iconControl}</div>}
         </div>
       )}
-      <button type="button" onClick={() => onOpen(item)} className={cn("flex min-w-0 flex-1 cursor-pointer flex-col p-2.5 text-left transition active:opacity-80", dim)}>
-        <div className="flex flex-wrap items-center gap-1">
-          <FoodMark type={item.foodType} size={13} />
-          <Tags item={item} lang={lang} />
-        </div>
-        <h3 className="mt-1 line-clamp-2 text-sm font-bold leading-snug sm:text-[15px]" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
-        <div className="mt-0.5 text-sm"><Price item={item} layout={layout} /></div>
-        {showDescriptions && desc && <p className="mt-1 line-clamp-2 text-xs leading-snug opacity-65">{desc}</p>}
+      <button type="button" onClick={() => onOpen(item)} className={cn("flex min-w-0 flex-1 cursor-pointer flex-col px-1.5 pb-1.5 text-left transition active:opacity-80", showImages ? "pt-5" : "pt-1.5", dim)}>
+        {!showImages && <div className="mb-1 flex items-center gap-1"><FoodMark type={item.foodType} size={13} /></div>}
+        <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h3>
+        {showDescriptions && desc && <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug opacity-60">{desc}</p>}
+        <div className="mt-1.5 text-sm font-bold"><Price item={item} layout={layout} /></div>
+        <div className="mt-1 empty:hidden"><Tags item={item} lang={lang} noBadges={showImages} /></div>
       </button>
-      {!showImages && iconControl && <div className="px-2.5 pb-2.5">{iconControl}</div>}
+      {!showImages && iconControl && <div className="px-1.5 pb-1.5">{iconControl}</div>}
     </div>
   );
 }
@@ -216,19 +224,23 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   }, [lang]);
 
   const layout = theme.layout;
-  const dark = theme.mode === "dark" || layout === "dark";
-  const bg = theme.backgroundColor;
-  const text = theme.textColor;
+  // Photo layouts use the premium look: navy, warm cream and gold with serif headings, for every restaurant.
+  const premium = layout !== "classic" && layout !== "minimal";
+  const dark = !premium && theme.mode === "dark";
+  const bg = premium ? PREMIUM.cream : theme.backgroundColor;
+  const text = premium ? PREMIUM.ink : theme.textColor;
   const vars = {
-    "--m-primary": theme.primaryColor,
-    "--m-secondary": theme.secondaryColor,
-    "--m-on-secondary": mix(theme.secondaryColor, "#000000", 0.7),
+    "--m-primary": premium ? PREMIUM.ink : theme.primaryColor,
+    "--m-accent": premium ? PREMIUM.gold : theme.primaryColor,
+    "--m-on-accent": premium ? PREMIUM.ink : "#ffffff",
+    "--m-secondary": premium ? PREMIUM.gold : theme.secondaryColor,
+    "--m-on-secondary": premium ? PREMIUM.ink : mix(theme.secondaryColor, "#000000", 0.7),
     "--m-bg": bg,
     "--m-text": text,
-    "--m-card": dark ? mix(bg, "#ffffff", 0.06) : "#ffffff",
-    "--m-border": dark ? mix(bg, "#ffffff", 0.14) : mix(bg, "#000000", 0.1),
-    "--m-heading-font": FONT_VAR[theme.fontStyle] ?? FONT_VAR.modern,
-    fontFamily: `${FONT_VAR[theme.fontStyle] ?? FONT_VAR.modern}, var(--font-deva), system-ui, sans-serif`,
+    "--m-card": premium ? PREMIUM.card : dark ? mix(bg, "#ffffff", 0.06) : "#ffffff",
+    "--m-border": premium ? PREMIUM.line : dark ? mix(bg, "#ffffff", 0.14) : mix(bg, "#000000", 0.1),
+    "--m-heading-font": premium ? FONT_VAR.elegant : FONT_VAR[theme.fontStyle] ?? FONT_VAR.modern,
+    fontFamily: `${premium ? FONT_VAR.modern : FONT_VAR[theme.fontStyle] ?? FONT_VAR.modern}, var(--font-deva), system-ui, sans-serif`,
     background: bg,
     color: text,
   } as React.CSSProperties;
@@ -310,30 +322,24 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
     setLang(v);
     if (!preview) localStorage.setItem(`skqr-lang-${r.slug}`, v);
   };
-  const barBg = theme.headerStyle === "cover" && cover
-    ? `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("${imgUrl(cover, 800)}") center / cover`
-    : `linear-gradient(135deg, ${theme.primaryColor}, ${mix(theme.primaryColor, "#000000", 0.35)})`;
+  const heroTint = premium ? PREMIUM.ink : mix(theme.primaryColor, "#000000", 0.45);
+  const heroBg = cover
+    ? `linear-gradient(180deg, ${heroTint}55 0%, ${heroTint}22 40%, ${heroTint}EB 100%), url("${imgUrl(cover, 800)}") center / cover`
+    : `radial-gradient(120% 90% at 85% 0%, ${premium ? "#2B3A5C" : theme.primaryColor} 0%, ${heroTint} 70%)`;
   const moreItem = "flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold hover:bg-black/5";
 
   const header = (
     <header className="relative">
-      <div className="h-16 w-full" style={{ background: barBg }}>
-        <div className={cn("relative mx-auto flex h-full max-w-3xl items-center gap-3 px-4", narrow && "max-w-none")}>
-          {r.logo?.url ? (
-            <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={80} height={80} className="size-12 shrink-0 rounded-xl border-2 border-white/80 bg-white object-contain shadow" />
-          ) : (
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border-2 border-white/80 text-2xl font-bold text-white shadow" style={{ background: "var(--m-primary)" }}>
-              {r.name.charAt(0)}
-            </div>
-          )}
-          <h1 className={cn("line-clamp-2 min-w-0 flex-1 font-extrabold leading-tight text-white drop-shadow", r.name.length > 18 ? "text-lg sm:text-2xl" : "text-2xl")} style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h1>
+      <div className={cn("relative w-full", cover ? "h-[232px]" : "h-[170px]")} style={{ background: heroBg }}>
+        <div className={cn("relative mx-auto flex h-full max-w-3xl flex-col px-4 pb-4 pt-3.5", narrow && "max-w-none")}>
+          <div className="flex justify-end gap-2">
           {waHref && (
-            <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label={ui(lang, "whatsapp")} className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#25D366] text-white shadow">
+            <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label={ui(lang, "whatsapp")} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg">
               <MessageCircle className="size-5" />
             </a>
           )}
           <div className="relative shrink-0">
-            <button type="button" aria-label="More options" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)} className="flex size-10 cursor-pointer items-center justify-center rounded-xl bg-black/20 text-white">
+            <button type="button" aria-label="More options" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)} className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/15 text-white backdrop-blur">
               <MoreVertical className="size-5" />
             </button>
             {showMore && (
@@ -365,19 +371,78 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               </>
             )}
           </div>
+          </div>
+          <div className="mt-auto flex items-center gap-3.5 text-white">
+            {r.logo?.url ? (
+              <img src={imgUrl(r.logo.url, 200)} alt={`${r.name} logo`} width={62} height={62} className="size-[62px] shrink-0 rounded-[18px] border-2 bg-white object-contain shadow-lg" style={{ borderColor: "var(--m-accent)" }} />
+            ) : (
+              <div className="flex size-[62px] shrink-0 items-center justify-center rounded-[18px] border-2 text-[26px] font-bold shadow-lg" style={{ background: premium ? PREMIUM.cream : "#fff", color: "var(--m-primary)", borderColor: "var(--m-accent)", fontFamily: "var(--m-heading-font)" }}>
+                {r.name.charAt(0)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h1 className={cn("line-clamp-2 font-bold leading-tight drop-shadow", r.name.length > 20 ? "text-[21px]" : "text-[26px]")} style={{ fontFamily: "var(--m-heading-font)" }}>{r.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-white/90">
+                <span suppressHydrationWarning className="inline-flex items-center gap-1.5">
+                  <span className={cn("size-1.5 rounded-full", openNow ? "bg-green-400" : "bg-red-400")} />
+                  {openNow ? `${ui(lang, "open")} · ${to12h(r.hours.close)}` : ui(lang, "closed")}
+                </span>
+                {allVeg && <span style={{ color: premium ? PREMIUM.gold : undefined }}>{ui(lang, "pureVeg")}</span>}
+                {tableLabel && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: "var(--m-accent)", color: premium ? PREMIUM.ink : "#fff" }}>{ui(lang, "table")}: {tableLabel}</span>}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      {tableLabel && (
-      <div className={cn("mx-auto flex max-w-3xl justify-end px-4 pt-2", narrow && "max-w-none")}>
-          <span className="rounded-full px-3 py-0.5 text-sm font-semibold" style={{ background: "var(--m-secondary)", color: "var(--m-on-secondary)" }}>
-            {ui(lang, "table")}: {tableLabel}
-          </span>
-      </div>
-      )}
     </header>
   );
 
   const circles = photoLayout && showImages && !needle;
+
+  const navEl = (
+    <nav ref={navRef} className={cn("no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-3", premium ? "pb-2 pt-3" : "mt-2 pb-1")} aria-label="Menu categories" data-testid={circles ? "category-circles" : undefined} data-compact={compact || undefined}>
+      {visibleCats.map((c) => {
+        const name = tr(c.name, c.translations, lang);
+        const photo = catPhoto.get(c.id);
+        const active = activeCat === c.id;
+        const ring = premium ? PREMIUM.gold : "var(--m-primary)";
+        return (
+          <button
+            key={c.id}
+            data-cat={c.id}
+            type="button"
+            aria-current={active || undefined}
+            onClick={() => jump(c.id)}
+            className={cn("relative flex shrink-0 cursor-pointer flex-col items-center text-center", circles ? "w-[76px] px-1" : "px-3")}
+          >
+            {circles && (
+              <span
+                className={cn("block overflow-hidden rounded-full transition-all duration-200", compact ? "mb-0 size-0 opacity-0" : "mb-1.5 size-[60px] border-2")}
+                style={{
+                  borderColor: active ? ring : premium ? "rgba(255,255,255,.15)" : "transparent",
+                  boxShadow: active && premium ? "0 0 0 3px rgba(200,162,95,.25)" : undefined,
+                  background: premium ? "#263759" : "color-mix(in srgb, var(--m-primary) 12%, var(--m-card))",
+                }}
+              >
+                {photo ? (
+                  <img src={imgUrl(photo, 160)} alt="" width={60} height={60} loading="lazy" decoding="async" className="size-full object-cover" />
+                ) : (
+                  <span className="flex size-full items-center justify-center text-xl font-bold" style={{ color: premium ? PREMIUM.gold : "var(--m-primary)", fontFamily: "var(--m-heading-font)" }}>{name.charAt(0)}</span>
+                )}
+              </span>
+            )}
+            <span
+              className={cn("line-clamp-2 py-0.5 text-xs leading-tight", active ? "font-bold" : "font-medium opacity-75")}
+              style={{ color: premium ? (active ? "#fff" : "#C9CEDA") : active ? "var(--m-primary)" : undefined }}
+            >
+              {name}
+            </span>
+            <span aria-hidden className={cn("mt-1 h-[2px] w-5 rounded-full transition-opacity", active ? "opacity-100" : "opacity-0")} style={{ background: ring }} />
+          </button>
+        );
+      })}
+    </nav>
+  );
 
   return (
     <div className={cn(menuFontVars, "min-h-dvh", count > 0 ? "pb-36" : "pb-24", layout === "traditional" && "trad-border")} style={vars}>
@@ -386,8 +451,8 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       )}
       {header}
 
-      <div className="sticky top-0 z-20 mt-3 border-b backdrop-blur" style={{ background: `color-mix(in srgb, ${bg} 94%, transparent)`, borderColor: "var(--m-border)" }}>
-        <div className={cn("mx-auto max-w-3xl px-4 pt-3", narrow && "max-w-none")}>
+      <div className={cn("sticky top-0 z-20", !premium && "border-b backdrop-blur")} style={{ background: premium ? bg : `color-mix(in srgb, ${bg} 94%, transparent)`, borderColor: "var(--m-border)" }}>
+        <div className={cn("mx-auto max-w-3xl px-4 pt-3", narrow && "max-w-none", premium && "pb-3")}>
           <label className="relative block">
             <span className="sr-only">{ui(lang, "search")}</span>
             <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 opacity-50" />
@@ -396,43 +461,17 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={ui(lang, "search")}
-              className="h-12 w-full rounded-full border pl-11 pr-4 text-base shadow-sm outline-none focus:ring-2"
+              className={cn("h-12 w-full border pl-11 pr-4 text-base outline-none focus:ring-2", premium ? "rounded-2xl shadow-[0_4px_14px_rgba(26,34,53,0.06)]" : "rounded-full shadow-sm")}
               style={{ background: "var(--m-card)", borderColor: "var(--m-border)", color: text }}
             />
           </label>
-          <nav ref={navRef} className="no-scrollbar -mx-4 mt-2 flex gap-1 overflow-x-auto px-3 pb-1" aria-label="Menu categories" data-testid={circles ? "category-circles" : undefined} data-compact={compact || undefined}>
-            {visibleCats.map((c) => {
-              const name = tr(c.name, c.translations, lang);
-              const photo = catPhoto.get(c.id);
-              const active = activeCat === c.id;
-              return (
-                <button
-                  key={c.id}
-                  data-cat={c.id}
-                  type="button"
-                  aria-current={active || undefined}
-                  onClick={() => jump(c.id)}
-                  className={cn("relative flex shrink-0 cursor-pointer flex-col items-center text-center", circles ? "w-[84px] px-1" : "px-3")}
-                >
-                  {circles && (
-                    <span
-                      className={cn("block overflow-hidden rounded-full transition-all duration-200", compact ? "mb-0 size-0 opacity-0" : "mb-1.5 size-[72px] border-[3px] shadow-sm")}
-                      style={{ borderColor: active ? "var(--m-primary)" : "transparent", background: "color-mix(in srgb, var(--m-primary) 12%, var(--m-card))" }}
-                    >
-                      {photo ? (
-                        <img src={imgUrl(photo, 160)} alt="" width={72} height={72} loading="lazy" decoding="async" className="size-full object-cover" />
-                      ) : (
-                        <span className="flex size-full items-center justify-center text-2xl font-extrabold" style={{ color: "var(--m-primary)" }}>{name.charAt(0)}</span>
-                      )}
-                    </span>
-                  )}
-                  <span className={cn("line-clamp-2 py-1 text-[13px] font-semibold leading-tight", !active && "opacity-75")} style={active ? { color: "var(--m-primary)" } : undefined}>{name}</span>
-                  <span aria-hidden className={cn("h-[3px] w-10 rounded-full transition-opacity", active && (compact || !circles) ? "opacity-100" : "opacity-0")} style={{ background: "var(--m-primary)" }} />
-                </button>
-              );
-            })}
-          </nav>
+          {!premium && navEl}
         </div>
+        {premium && (
+          <div style={{ background: PREMIUM.ink }}>
+            <div className={cn("mx-auto max-w-3xl px-4", narrow && "max-w-none")}>{navEl}</div>
+          </div>
+        )}
       </div>
 
       <main className={cn("mx-auto max-w-3xl px-4", narrow && "max-w-none")}>
@@ -506,7 +545,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           if (photoLayout) {
             return (
               <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-36" aria-labelledby={`h-${c.id}`}>
-                <div aria-hidden className="-mx-4 h-2" style={{ background: `color-mix(in srgb, var(--m-border) 70%, transparent)` }} />
+                <div aria-hidden className="pt-3" />
                 {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 800)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
                 <button
                   type="button"
@@ -515,8 +554,9 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                   className="flex w-full cursor-pointer items-center justify-between gap-3 pb-1 pt-4 text-left"
                 >
                   <span className="min-w-0">
-                    <h2 id={`h-${c.id}`} className="text-lg font-extrabold leading-tight" style={{ fontFamily: "var(--m-heading-font)", color: layout === "dark" ? "var(--m-primary)" : undefined }}>
-                      {tr(c.name, c.translations, lang)} <span className="text-sm font-semibold opacity-50">({catItems.length})</span>
+                    <span aria-hidden className="mb-1 block h-[2px] w-6 rounded-full" style={{ background: "var(--m-accent)" }} />
+                    <h2 id={`h-${c.id}`} className="text-[22px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>
+                      {tr(c.name, c.translations, lang)} <span className="font-sans text-sm font-medium opacity-45">({catItems.length})</span>
                     </h2>
                     {desc && <span className="mt-0.5 block text-xs opacity-65">{desc}</span>}
                   </span>
@@ -527,7 +567,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                     {direct.length > 0 && list(direct)}
                     {groups.map(({ s, items }) => (
                       <div key={s.id}>
-                        <h3 className="mt-2 border-l-4 pl-2 text-sm font-bold uppercase tracking-wide opacity-80" style={{ borderColor: "var(--m-primary)" }}>
+                        <h3 className="mt-2 border-l-2 pl-2 text-[13px] font-semibold uppercase tracking-[0.12em] opacity-80" style={{ borderColor: "var(--m-accent)" }}>
                           {tr(s.name, s.translations, lang)} <span className="font-normal opacity-60">· {items.length}</span>
                         </h3>
                         {list(items)}
@@ -592,7 +632,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
         <button
           type="button"
           onClick={() => setShowNav(true)}
-          className="fixed right-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-5 text-sm font-bold text-white shadow-2xl active:scale-95"
+          className="fixed right-4 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-[#1A2235] px-5 text-sm font-bold text-white shadow-2xl active:scale-95"
           style={{ bottom: ordering && count > 0 ? "calc(5.5rem + env(safe-area-inset-bottom))" : "calc(1.25rem + env(safe-area-inset-bottom))" }}
           aria-label={ui(lang, "browseMenu")}
         >
@@ -623,20 +663,20 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </ul>
         </Sheet>
       )}
-      {openItem && <ItemSheet item={openItem} lang={lang} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
+      {openItem && <ItemSheet item={openItem} lang={lang} premium={premium} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
           <button
             type="button"
             onClick={() => setShowCart(true)}
-            className="mx-auto flex h-14 w-full max-w-3xl cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 text-left text-white shadow-2xl active:scale-[0.99]"
+            className="mx-auto flex h-[62px] w-full max-w-3xl cursor-pointer items-center justify-between gap-3 rounded-[20px] pl-4 pr-2 text-left text-white shadow-[0_14px_30px_rgba(26,34,53,0.45)] active:scale-[0.99]"
             style={{ background: "var(--m-primary)" }}
           >
             <span className="flex items-center gap-3">
-              <span className="relative"><ShoppingBag className="size-6" /><span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold" style={{ color: "var(--m-primary)" }}>{count}</span></span>
-              <span className="leading-tight"><span className="block text-xs opacity-85">{count} {ui(lang, "items")}</span><b className="text-base">{formatINR(subtotal)}</b></span>
+              <span className="relative"><ShoppingBag className="size-6" /><span className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: "var(--m-accent)", color: premium ? PREMIUM.ink : "#fff" }}>{count}</span></span>
+              <span className="leading-tight"><span className="block text-xs opacity-75">{count} {ui(lang, "items")}</span><b className="text-lg">{formatINR(subtotal)}</b></span>
             </span>
-            <span className="flex items-center gap-1 font-semibold">{ui(lang, "viewOrder")}<ChevronRight className="size-5" /></span>
+            <span className="flex h-11 items-center gap-1 rounded-[14px] px-4 text-sm font-bold" style={premium ? { background: PREMIUM.gold, color: PREMIUM.ink } : undefined}>{ui(lang, "viewOrder")}<ChevronRight className="size-5" /></span>
           </button>
         </div>
       )}
@@ -687,8 +727,8 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   );
 }
 
-function ItemSheet({ item, lang, showImages, onClose, ordering, qtyOf, setQty }: {
-  item: PublicItem; lang: LangCode; showImages: boolean; onClose: () => void; ordering: boolean;
+function ItemSheet({ item, lang, premium, showImages, onClose, ordering, qtyOf, setQty }: {
+  item: PublicItem; lang: LangCode; premium: boolean; showImages: boolean; onClose: () => void; ordering: boolean;
   qtyOf: (id: string, variant: string | null) => number; setQty: (id: string, variant: string | null, qty: number) => void;
 }) {
   const name = tr(item.name, item.translations, lang);
@@ -706,9 +746,13 @@ function ItemSheet({ item, lang, showImages, onClose, ordering, qtyOf, setQty }:
         </button>
       ) : undefined}
     >
-      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 800)} alt={name} className="-mx-5 -mt-5 mb-4 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video" />}
-      <div className="flex items-center gap-2"><FoodMark type={item.foodType} /><Tags item={item} lang={lang} /></div>
-      <h2 className="mt-2 text-xl font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h2>
+      {showImages && item.image?.url && <img src={imgUrl(item.image.url, 800)} alt={name} className={cn("-mx-5 -mt-5 aspect-[4/3] w-[calc(100%+2.5rem)] max-w-none object-cover sm:aspect-video", premium ? "mb-0" : "mb-4")} />}
+      <div
+        className={cn(premium && "relative -mx-5 -mb-5 rounded-t-[28px] px-5 pb-7 pt-6 text-white", premium && showImages && item.image?.url && "-mt-7")}
+        style={premium ? ({ background: PREMIUM.ink, "--m-primary": PREMIUM.gold, "--m-card": "rgba(255,255,255,.04)", "--m-border": "rgba(255,255,255,.18)" } as React.CSSProperties) : undefined}
+      >
+      <div className="flex items-center gap-2"><span className="rounded-[4px] bg-white p-[2px]"><FoodMark type={item.foodType} /></span><Tags item={item} lang={lang} /></div>
+      <h2 className={cn("mt-2 font-bold leading-tight", premium ? "text-[28px]" : "text-xl")} style={{ fontFamily: "var(--m-heading-font)" }}>{name}</h2>
       {lang !== "en" && name !== item.name && <p className="text-sm opacity-60">{item.name}</p>}
       {!canOrder && <div className="mt-2 text-lg"><Price item={item} layout="cards" /></div>}
       {desc && <p className="mt-3 text-sm leading-relaxed opacity-80">{desc}</p>}
@@ -737,6 +781,7 @@ function ItemSheet({ item, lang, showImages, onClose, ordering, qtyOf, setQty }:
           {item.allergens.length > 0 && <p><b>Allergens:</b> {item.allergens.join(", ")}</p>}
         </div>
       )}
+      </div>
     </Sheet>
   );
 }
