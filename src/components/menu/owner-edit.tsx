@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Toaster } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
 import { draftFromItem, ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
@@ -51,6 +51,8 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
   });
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
 
   React.useEffect(() => {
     if (!itemId) return;
@@ -78,6 +80,20 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
     }
   };
 
+  const remove = async () => {
+    if (!itemId) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await api(`/api/dashboard/items/${itemId}`, { method: "DELETE" });
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setDeleting(false);
+    }
+  };
+
   return (
     <Sheet
       full
@@ -86,10 +102,23 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-600">{error}</p>}
-          <div className="flex gap-2">
-            <Button variant="outline" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
-            <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!draft} onClick={save}>{itemId ? "Save dish" : "Add dish"}</Button>
-          </div>
+          {confirmDelete ? (
+            <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3" data-testid="delete-confirm">
+              <p className="text-sm font-semibold text-red-700">Delete &ldquo;{draft?.name}&rdquo; from your menu?</p>
+              <div className="mt-2 flex gap-2">
+                <Button variant="outline" size="lg" className="flex-1" onClick={() => setConfirmDelete(false)}>Keep it</Button>
+                <Button variant="destructive" size="lg" className="flex-1" loading={deleting} onClick={remove}>Yes, delete</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              {itemId && draft && (
+                <Button variant="outline" size="lg" className="shrink-0 px-3 text-red-600" aria-label="Delete dish" onClick={() => setConfirmDelete(true)}><Trash2 /></Button>
+              )}
+              <Button variant="outline" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
+              <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!draft} onClick={save}>{itemId ? "Save dish" : "Add dish"}</Button>
+            </div>
+          )}
         </div>
       }
     >

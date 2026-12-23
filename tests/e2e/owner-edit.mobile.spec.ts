@@ -56,6 +56,18 @@ test("owner signed in: tapping a dish on the public menu opens its editor; guest
   await expect(adder).toBeHidden();
   await expect(p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" })).toContainText("₹199");
 
+  // Delete it from the menu: the bin button asks first; "Keep it" cancels, "Yes, delete" removes it.
+  const kebab = p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" });
+  await kebab.getByRole("heading", { name: "Owner Test Kebab" }).click();
+  await editor.getByRole("button", { name: "Delete dish" }).click();
+  await expect(editor.getByTestId("delete-confirm")).toContainText("Owner Test Kebab");
+  await editor.getByRole("button", { name: "Keep it" }).click();
+  await expect(editor.getByTestId("delete-confirm")).toHaveCount(0);
+  await editor.getByRole("button", { name: "Delete dish" }).click();
+  await editor.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(editor).toBeHidden();
+  await expect(kebab).toHaveCount(0);
+
   // "View as guest" switches back to the normal dish details.
   await p.getByRole("button", { name: "View as guest" }).click();
   await card.getByRole("heading", { name: "Paneer Tikka" }).click();
@@ -65,6 +77,5 @@ test("owner signed in: tapping a dish on the public menu opens its editor; guest
   await ctx.close();
 
   await json(await owner.patch(`/api/dashboard/items/${tikka._id}`, { data: { price: tikka.price } }));
-  const added = (await json<{ items: Item[] }>(await owner.get("/api/dashboard/items"))).items.find((i) => i.name === "Owner Test Kebab")!;
-  await json(await owner.delete(`/api/dashboard/items/${added._id}`));
+  expect((await json<{ items: Item[] }>(await owner.get("/api/dashboard/items"))).items.some((i) => i.name === "Owner Test Kebab")).toBe(false);
 });

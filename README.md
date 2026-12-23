@@ -135,6 +135,7 @@ on the server from the session; edits use the usual `PATCH /api/dashboard/items/
 
 In owner mode an **Add dish** button (in the bar) and an **Add dish to …** button at the end of every category and
 subcategory open the same editor for a new dish, with the category and subcategory already chosen (`POST /api/dashboard/items`).
+The bin button in the dish editor deletes a dish after a "Delete … from your menu?" confirmation (`DELETE /api/dashboard/items/{id}`).
 
 ## Photo library (shared dish photos)
 
