@@ -13,6 +13,8 @@ import { lineKey, MAX_QTY, resolveCart, cartCount, cartSubtotal, type CartLine }
 import { CartSheet } from "./cart-sheet";
 import { QtyControl, Sheet, track } from "./menu-parts";
 import { menuFontVars } from "./menu-fonts";
+import { OwnerEditSheet, useOwnerAccess } from "./owner-edit";
+import { useRouter } from "next/navigation";
 
 /** Premium look palette (photo layouts). */
 const PREMIUM = { ink: "#1A2235", gold: "#C8A25F", cream: "#F6F1E9", card: "#FFFDF9", line: "#ECE3D3" };
@@ -167,6 +169,12 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const [onlyBest, setOnlyBest] = React.useState(false);
   const [showNav, setShowNav] = React.useState(false);
   const [showMore, setShowMore] = React.useState(false);
+  // Owner (or staff with menu permission) signed in on this menu: tapping a dish opens its editor.
+  const router = useRouter();
+  const { access: ownerAccess } = useOwnerAccess(r.slug, preview);
+  const [guestView, setGuestView] = React.useState(false);
+  const [editId, setEditId] = React.useState<string | null>(null);
+  const ownerMode = !!ownerAccess && !guestView;
   // Category pictures shrink to names once the guest scrolls into the dishes (like food apps).
   const [compact, setCompact] = React.useState(false);
   React.useEffect(() => {
@@ -298,6 +306,10 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
     document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const open = (i: PublicItem) => {
+    if (ownerMode) {
+      setEditId(i.id);
+      return;
+    }
     setOpenItem(i);
     if (!preview) track(r.slug, "item", { id: i.id, t: tableCode });
   };
@@ -475,6 +487,17 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
       </div>
 
       <main className={cn("mx-auto max-w-3xl px-4", narrow && "max-w-none")}>
+        {ownerAccess && (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm" style={{ borderColor: "var(--m-accent)", background: "color-mix(in srgb, var(--m-accent) 12%, var(--m-card))" }} data-testid="owner-bar">
+            <span className="min-w-0 flex-1 leading-snug">
+              <b>{ownerMode ? "Owner mode" : "Guest view"}</b>
+              <span className="block text-xs opacity-75">{ownerMode ? "Tap any dish to edit its price, photo, category or options." : "You see the menu as your guests do."}</span>
+            </span>
+            <button type="button" onClick={() => setGuestView((v) => !v)} className="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: "var(--m-primary)", color: "#fff" }}>
+              {ownerMode ? "View as guest" : "Edit dishes"}
+            </button>
+          </div>
+        )}
         {(diets.length > 1 || hasBest) && (
           <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filters">
             {(diets.length > 1 ? (["all", ...diets] as const) : []).map((d) => (
@@ -663,6 +686,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </ul>
         </Sheet>
       )}
+      {editId && ownerAccess && <OwnerEditSheet itemId={editId} access={ownerAccess} onClose={() => setEditId(null)} onSaved={() => router.refresh()} />}
       {openItem && <ItemSheet item={openItem} lang={lang} premium={premium} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">

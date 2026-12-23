@@ -125,6 +125,14 @@ API (restaurant: `/api/dashboard/import/…`, super admin: `/api/admin/restauran
 `GET /api/admin/restaurants/{id}/export?format=`. New collections: `menuImports`, `menuImportBackups` (indexes are created on start);
 menu documents get an optional `importId`. No new environment variables.
 
+## Editing dishes from the menu (owner mode)
+
+When the restaurant owner, or staff with the menu permission, is signed in and opens their own public menu, an
+**Owner mode** bar appears and tapping a dish opens the dish editor (name, price, variants/options, photo, category,
+subcategory, tags, availability). Saving updates the menu straight away. **View as guest** switches back to the normal
+menu. Everyone else (guests, other restaurants) sees the normal menu. `GET /api/dashboard/menu-access?slug=` decides this
+on the server from the session; edits use the usual `PATCH /api/dashboard/items/{id}` with its permission checks.
+
 ## Photo library (shared dish photos)
 
 S K Digital admins manage one photo library for all restaurants at **Admin → Photo library**:
