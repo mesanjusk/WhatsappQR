@@ -14,7 +14,7 @@ import { Checkbox, Field, Input, Select, Switch } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, Skeleton } from "@/components/ui/misc";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { SortableList } from "@/components/dashboard/sortable";
-import { ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
+import { draftFromItem, ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
 import { FoodMark } from "@/components/menu/food-mark";
 import { MenuPreviewDialog } from "@/components/dashboard/menu-preview";
 
@@ -109,13 +109,7 @@ export function MenuItemsClient({ canEdit, canQuick, multilingual }: { canEdit: 
       toast.error((e as Error).message);
     }
   };
-  const edit = (i: Item) =>
-    setDraft({
-      _id: i._id, name: i.name, description: i.description, translations: i.translations ?? {}, categoryId: i.categoryId, subcategoryId: i.subcategoryId, image: i.image,
-      price: i.price, discountPrice: i.discountPrice, variants: i.variants.map((v) => ({ ...v, discountPrice: v.discountPrice ?? null })), foodType: i.foodType,
-      dietary: i.dietary ?? [], allergens: i.allergens ?? [], spicyLevel: i.spicyLevel ?? 0, isBestseller: i.isBestseller, isChefSpecial: i.isChefSpecial,
-      isTodaySpecial: i.isTodaySpecial, isAvailable: i.isAvailable, isActive: i.isActive,
-    });
+  const edit = (i: Item) => setDraft(draftFromItem(i));
   const toggleSel = (id: string, on: boolean) => setSelected((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
 
   const row = (i: Item, handle?: React.ReactNode) => (

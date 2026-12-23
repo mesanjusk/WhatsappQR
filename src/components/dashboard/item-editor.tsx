@@ -23,6 +23,20 @@ export const newItem = (categoryId: string, subcategoryId: string | null = null)
   dietary: [], allergens: [], spicyLevel: 0, isBestseller: false, isChefSpecial: false, isTodaySpecial: false, isAvailable: true, isActive: true,
 });
 
+/** Editor draft from a stored dish (API JSON). */
+export function draftFromItem(i: {
+  _id: string; name: string; description?: string; translations?: Translations; categoryId: string; subcategoryId: string | null; image: ImageRef | null;
+  price: number; discountPrice: number | null; variants: PriceVariant[]; foodType: FoodType; dietary?: string[]; allergens?: string[]; spicyLevel?: number;
+  isBestseller: boolean; isChefSpecial: boolean; isTodaySpecial: boolean; isAvailable: boolean; isActive: boolean;
+}): ItemDraft {
+  return {
+    _id: i._id, name: i.name, description: i.description ?? "", translations: i.translations ?? {}, categoryId: i.categoryId, subcategoryId: i.subcategoryId, image: i.image,
+    price: i.price, discountPrice: i.discountPrice, variants: i.variants.map((v) => ({ ...v, discountPrice: v.discountPrice ?? null })), foodType: i.foodType,
+    dietary: i.dietary ?? [], allergens: i.allergens ?? [], spicyLevel: i.spicyLevel ?? 0, isBestseller: i.isBestseller, isChefSpecial: i.isChefSpecial,
+    isTodaySpecial: i.isTodaySpecial, isAvailable: i.isAvailable, isActive: i.isActive,
+  };
+}
+
 const PRESETS: Record<string, string[]> = { "Half / Full": ["Half", "Full"], "Small / Medium / Large": ["Small", "Medium", "Large"], "250 ml / 500 ml / 1 L": ["250 ml", "500 ml", "1 litre"], "Single / Double": ["Single", "Double"] };
 
 export function toPayload(d: ItemDraft) {
