@@ -56,6 +56,26 @@ test("owner signed in: tapping a dish on the public menu opens its editor; guest
   await expect(adder).toBeHidden();
   await expect(p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" })).toContainText("₹199");
 
+  // Hide it: it leaves the guest menu and shows under "Hidden dishes" (owner only); "Show dish" brings it back.
+  await p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" }).getByRole("heading").click();
+  await editor.getByRole("button", { name: "Hide dish" }).click();
+  await expect(editor).toBeHidden();
+  await expect(p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" })).toHaveCount(0);
+  const hiddenList = p.getByTestId("hidden-dishes");
+  await expect(hiddenList).toContainText("Owner Test Kebab");
+  const anon = await browser.newContext({ ...test.info().project.use });
+  const guest = await anon.newPage();
+  await guest.goto("/vanasthali-nagpur");
+  await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(guest.getByText("Owner Test Kebab")).toHaveCount(0);
+  await anon.close();
+  await hiddenList.getByRole("button", { name: /Owner Test Kebab/ }).click();
+  await expect(editor.getByText("Hidden from guests")).toBeVisible();
+  await editor.getByRole("button", { name: "Show dish" }).click();
+  await expect(editor).toBeHidden();
+  await expect(p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" })).toBeVisible();
+  await expect(p.getByTestId("hidden-dishes")).toHaveCount(0);
+
   // Delete it from the menu: the bin button asks first; "Keep it" cancels, "Yes, delete" removes it.
   const kebab = p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" });
   await kebab.getByRole("heading", { name: "Owner Test Kebab" }).click();

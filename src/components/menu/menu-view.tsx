@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Clock, Plus, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
+import { BookOpen, Clock, EyeOff, Plus, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
@@ -171,7 +171,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const [showMore, setShowMore] = React.useState(false);
   // Owner (or staff with menu permission) signed in on this menu: tapping a dish opens its editor.
   const router = useRouter();
-  const { access: ownerAccess } = useOwnerAccess(r.slug, preview);
+  const { access: ownerAccess, reload: reloadOwner } = useOwnerAccess(r.slug, preview);
   const [guestView, setGuestView] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<OwnerEditTarget | null>(null);
   const ownerMode = !!ownerAccess && !guestView;
@@ -659,6 +659,29 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           );
         })}
 
+        {ownerMode && ownerAccess.hidden.length > 0 && (
+          <section className="mt-10 rounded-2xl border-2 border-dashed p-3" style={{ borderColor: "var(--m-border)" }} aria-labelledby="h-hidden" data-testid="hidden-dishes">
+            <h2 id="h-hidden" className="flex items-center gap-2 text-lg font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>
+              <EyeOff className="size-4 opacity-60" />Hidden dishes <span className="font-sans text-sm font-medium opacity-45">({ownerAccess.hidden.length})</span>
+            </h2>
+            <p className="mb-2 text-xs opacity-65">Only you see these. Tap one to edit it or show it on the menu again.</p>
+            <ul className="space-y-2">
+              {ownerAccess.hidden.map((h) => (
+                <li key={h.id}>
+                  <button type="button" onClick={() => setEditTarget({ id: h.id })} className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left opacity-80" style={{ background: "var(--m-card)" }}>
+                    {h.image ? <img src={imgUrl(h.image, 160)} alt="" className="size-12 shrink-0 rounded-lg object-cover grayscale" loading="lazy" /> : <span className="size-12 shrink-0 rounded-lg bg-black/5" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{h.name}</span>
+                      <span className="text-sm opacity-70">{formatINR(h.price)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-bold opacity-70">Edit</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <footer className="mt-12 border-t pt-6 text-center text-sm" style={{ borderColor: "var(--m-border)" }}>
           {theme.footerText && <p className="mb-3 font-medium">{theme.footerText}</p>}
           <p className="opacity-60">
@@ -703,7 +726,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </ul>
         </Sheet>
       )}
-      {editTarget && ownerAccess && <OwnerEditSheet target={editTarget} access={ownerAccess} onClose={() => setEditTarget(null)} onSaved={() => router.refresh()} />}
+      {editTarget && ownerAccess && <OwnerEditSheet target={editTarget} access={ownerAccess} onClose={() => setEditTarget(null)} onSaved={() => { router.refresh(); void reloadOwner(); }} />}
       {openItem && <ItemSheet item={openItem} lang={lang} premium={premium} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">

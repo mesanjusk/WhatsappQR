@@ -17,16 +17,19 @@ export const GET = route(async (req) => {
     throw e;
   }
   if (t.restaurant.slug !== slug || !t.can("menu.edit") || t.readOnlyReason) return { canEdit: false };
-  const { categories, subcategories } = await cols();
+  const { categories, subcategories, menuItems } = await cols();
   const f = { restaurantId: t.restaurantId, deletedAt: null };
-  const [cats, subs] = await Promise.all([
+  const [cats, subs, hidden] = await Promise.all([
     categories.find(f, { projection: { name: 1 } }).sort({ sortOrder: 1, createdAt: 1 }).toArray(),
     subcategories.find(f, { projection: { name: 1, categoryId: 1 } }).sort({ sortOrder: 1, createdAt: 1 }).toArray(),
+    // Hidden dishes are not on the public menu, so owner mode lists them to show them again.
+    menuItems.find({ ...f, isActive: false }, { projection: { name: 1, price: 1, image: 1 } }).sort({ sortOrder: 1, createdAt: 1 }).limit(500).toArray(),
   ]);
   return {
     canEdit: true,
     multilingual: t.limits.multilingual,
     cats: cats.map((c) => ({ _id: c._id.toString(), name: c.name })),
     subs: subs.map((s) => ({ _id: s._id.toString(), name: s.name, categoryId: s.categoryId.toString() })),
+    hidden: hidden.map((i) => ({ id: i._id.toString(), name: i.name, price: i.price, image: i.image?.url ?? null })),
   };
 });

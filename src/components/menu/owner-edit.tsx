@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Toaster } from "sonner";
-import { Loader2, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
 import { draftFromItem, ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
@@ -14,6 +14,7 @@ export interface OwnerAccess {
   multilingual: boolean;
   cats: { _id: string; name: string }[];
   subs: { _id: string; name: string; categoryId: string }[];
+  hidden: { id: string; name: string; price: number; image: string | null }[];
 }
 
 /** Asks the server whether the signed-in user may edit this menu in place. Guests: null. */
@@ -53,6 +54,7 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
   const [saving, setSaving] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [hiding, setHiding] = React.useState(false);
 
   React.useEffect(() => {
     if (!itemId) return;
@@ -94,6 +96,21 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
     }
   };
 
+  /** Hide the dish from guests (or show a hidden one again) without opening the status tab. */
+  const toggleHidden = async () => {
+    if (!itemId || !draft) return;
+    setHiding(true);
+    setError(null);
+    try {
+      await api(`/api/dashboard/items/${itemId}`, { method: "PATCH", body: { isActive: !draft.isActive } });
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setHiding(false);
+    }
+  };
+
   return (
     <Sheet
       full
@@ -113,7 +130,12 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
           ) : (
             <div className="flex gap-2">
               {itemId && draft && (
-                <Button variant="outline" size="lg" className="shrink-0 px-3 text-red-600" aria-label="Delete dish" onClick={() => setConfirmDelete(true)}><Trash2 /></Button>
+                <>
+                  <Button variant="outline" size="lg" className="shrink-0 px-3 text-red-600" aria-label="Delete dish" onClick={() => setConfirmDelete(true)}><Trash2 /></Button>
+                  <Button variant="outline" size="lg" className="shrink-0 px-3" aria-label={draft.isActive ? "Hide dish" : "Show dish"} title={draft.isActive ? "Hide from guests" : "Show on menu again"} loading={hiding} onClick={toggleHidden}>
+                    {draft.isActive ? <EyeOff /> : <Eye />}
+                  </Button>
+                </>
               )}
               <Button variant="outline" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
               <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!draft} onClick={save}>{itemId ? "Save dish" : "Add dish"}</Button>
@@ -125,6 +147,7 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
       <Toaster position="top-center" />
       <div className="pl-14">
         <h2 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>{itemId ? "Edit dish" : "Add dish"}</h2>
+        {draft && itemId && !draft.isActive && <p className="mb-1 inline-block rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700">Hidden from guests</p>}
         <p className="text-sm opacity-70">{itemId ? "Changes show on your menu as soon as you save." : "The new dish shows on your menu as soon as you add it."} <Link href="/dashboard/menu" className="font-semibold underline">Open dashboard</Link></p>
       </div>
       <div className="mt-5 rounded-2xl border bg-card p-3 text-foreground sm:p-4" data-testid="owner-editor">
