@@ -41,11 +41,30 @@ test("owner signed in: tapping a dish on the public menu opens its editor; guest
   await expect(editor).toBeHidden();
   await expect(card).toContainText("₹311");
 
+  // Add a new dish from the menu: the top "Add dish" button, and "Add dish to <category>" pre-fills the category.
+  await p.getByTestId("owner-bar").getByRole("button", { name: "Add dish" }).click();
+  const adder = p.getByRole("dialog", { name: "Add dish" });
+  await expect(adder.getByLabel("Dish name *")).toHaveValue("");
+  await adder.getByRole("button", { name: "Cancel" }).click();
+  await expect(adder).toBeHidden();
+  await p.getByRole("button", { name: "Add dish to Starters" }).click();
+  await expect(adder.getByLabel("Category *").locator("option:checked")).toHaveText("Starters");
+  await adder.getByLabel("Dish name *").fill("Owner Test Kebab");
+  await adder.getByRole("tab", { name: "Prices" }).click();
+  await adder.getByLabel("Base price (₹)").fill("199");
+  await adder.getByRole("button", { name: "Add dish" }).last().click();
+  await expect(adder).toBeHidden();
+  await expect(p.getByTestId("dish").filter({ hasText: "Owner Test Kebab" })).toContainText("₹199");
+
   // "View as guest" switches back to the normal dish details.
   await p.getByRole("button", { name: "View as guest" }).click();
   await card.getByRole("heading", { name: "Paneer Tikka" }).click();
   await expect(p.getByRole("dialog", { name: "Paneer Tikka" })).toBeVisible();
+  await p.getByRole("button", { name: "Close" }).click();
+  await expect(p.getByRole("button", { name: /^Add dish to/ })).toHaveCount(0);
   await ctx.close();
 
   await json(await owner.patch(`/api/dashboard/items/${tikka._id}`, { data: { price: tikka.price } }));
+  const added = (await json<{ items: Item[] }>(await owner.get("/api/dashboard/items"))).items.find((i) => i.name === "Owner Test Kebab")!;
+  await json(await owner.delete(`/api/dashboard/items/${added._id}`));
 });

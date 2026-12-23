@@ -6,7 +6,7 @@ import { Toaster } from "sonner";
 import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
-import { draftFromItem, ItemEditor, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
+import { draftFromItem, ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
 import { Sheet } from "./menu-parts";
 
 export interface OwnerAccess {
@@ -37,13 +37,23 @@ export function useOwnerAccess(slug: string, disabled: boolean) {
   return { access, reload: load };
 }
 
+/** What the owner is editing: an existing dish, or a new one placed in a category (and subcategory). */
+export type OwnerEditTarget = { id: string } | { categoryId: string; subcategoryId: string | null };
+
 /** Full-screen dish editor on the public menu (owner / staff with menu permission). */
-export function OwnerEditSheet({ itemId, access, onClose, onSaved }: { itemId: string; access: OwnerAccess; onClose: () => void; onSaved: () => void }) {
-  const [draft, setDraft] = React.useState<ItemDraft | null>(null);
+export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: OwnerEditTarget; access: OwnerAccess; onClose: () => void; onSaved: () => void }) {
+  const itemId = "id" in target ? target.id : null;
+  const [draft, setDraft] = React.useState<ItemDraft | null>(() => {
+    if ("id" in target) return null;
+    const cat = access.cats.some((c) => c._id === target.categoryId) ? target.categoryId : access.cats[0]?._id;
+    const sub = cat === target.categoryId && access.subs.some((x) => x._id === target.subcategoryId) ? target.subcategoryId : null;
+    return cat ? newItem(cat, sub) : null;
+  });
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
+    if (!itemId) return;
     let live = true;
     api<{ item: Parameters<typeof draftFromItem>[0] }>(`/api/dashboard/items/${itemId}`)
       .then((r) => live && setDraft(draftFromItem(r.item)))
@@ -58,7 +68,7 @@ export function OwnerEditSheet({ itemId, access, onClose, onSaved }: { itemId: s
     setSaving(true);
     setError(null);
     try {
-      await api(`/api/dashboard/items/${itemId}`, { method: "PATCH", body: toPayload(draft) });
+      await api(itemId ? `/api/dashboard/items/${itemId}` : "/api/dashboard/items", { method: itemId ? "PATCH" : "POST", body: toPayload(draft) });
       onSaved();
       onClose();
     } catch (e) {
@@ -72,25 +82,27 @@ export function OwnerEditSheet({ itemId, access, onClose, onSaved }: { itemId: s
     <Sheet
       full
       onClose={onClose}
-      label="Edit dish"
+      label={itemId ? "Edit dish" : "Add dish"}
       footer={
         <div className="space-y-2">
           {error && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-600">{error}</p>}
           <div className="flex gap-2">
             <Button variant="outline" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
-            <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!draft} onClick={save}>Save dish</Button>
+            <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!draft} onClick={save}>{itemId ? "Save dish" : "Add dish"}</Button>
           </div>
         </div>
       }
     >
       <Toaster position="top-center" />
       <div className="pl-14">
-        <h2 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>Edit dish</h2>
-        <p className="text-sm opacity-70">Changes show on your menu as soon as you save. <Link href="/dashboard/menu" className="font-semibold underline">Open dashboard</Link></p>
+        <h2 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>{itemId ? "Edit dish" : "Add dish"}</h2>
+        <p className="text-sm opacity-70">{itemId ? "Changes show on your menu as soon as you save." : "The new dish shows on your menu as soon as you add it."} <Link href="/dashboard/menu" className="font-semibold underline">Open dashboard</Link></p>
       </div>
       <div className="mt-5 rounded-2xl border bg-card p-3 text-foreground sm:p-4" data-testid="owner-editor">
         {draft ? (
           <ItemEditor draft={draft} setDraft={setDraft} cats={access.cats} subs={access.subs} multilingual={access.multilingual} />
+        ) : !itemId ? (
+          <p className="py-10 text-center text-sm">Add a category first in <Link href="/dashboard/categories" className="font-semibold underline">Dashboard → Categories</Link>.</p>
         ) : error ? null : (
           <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin opacity-60" /></div>
         )}
