@@ -88,12 +88,45 @@ test("owner signed in: tapping a dish on the public menu opens its editor; guest
   await expect(editor).toBeHidden();
   await expect(kebab).toHaveCount(0);
 
+  // Edit a category: rename it, hide it (it moves to "Hidden categories"), show it again, rename back.
+  await p.getByRole("button", { name: "Edit category Starters" }).click();
+  const catEd = p.getByRole("dialog", { name: "Edit category" });
+  await catEd.getByLabel("Category name *").fill("Owner Starters");
+  await catEd.getByRole("button", { name: "Save" }).click();
+  await expect(catEd).toBeHidden();
+  await expect(p.getByRole("heading", { level: 2, name: /Owner Starters/ })).toBeVisible();
+  await p.getByRole("button", { name: "Edit category Owner Starters" }).click();
+  await catEd.getByRole("switch", { name: "Visible on menu" }).click();
+  await catEd.getByRole("button", { name: "Save" }).click();
+  await expect(catEd).toBeHidden();
+  await expect(p.getByRole("heading", { level: 2, name: /Owner Starters/ })).toHaveCount(0);
+  await p.getByTestId("hidden-categories").getByRole("button", { name: /Owner Starters/ }).click();
+  await catEd.getByRole("switch", { name: "Visible on menu" }).click();
+  await catEd.getByLabel("Category name *").fill("Starters");
+  await catEd.getByRole("button", { name: "Save" }).click();
+  await expect(catEd).toBeHidden();
+  await expect(p.getByRole("heading", { level: 2, name: /^Starters/ })).toBeVisible();
+  await expect(p.getByTestId("hidden-categories")).toHaveCount(0);
+
+  // Edit a subcategory name.
+  await p.getByRole("button", { name: "Edit subcategory Paneer Starters" }).click();
+  const subEd = p.getByRole("dialog", { name: "Edit subcategory" });
+  await subEd.getByLabel("Subcategory name *").fill("Paneer Specials");
+  await subEd.getByRole("button", { name: "Save" }).click();
+  await expect(subEd).toBeHidden();
+  await expect(p.getByRole("button", { name: "Edit subcategory Paneer Specials" })).toBeVisible();
+  await p.getByRole("button", { name: "Edit subcategory Paneer Specials" }).click();
+  await subEd.getByLabel("Subcategory name *").fill("Paneer Starters");
+  await subEd.getByRole("button", { name: "Save" }).click();
+  await expect(subEd).toBeHidden();
+
   // "View as guest" switches back to the normal dish details.
   await p.getByRole("button", { name: "View as guest" }).click();
   await card.getByRole("heading", { name: "Paneer Tikka" }).click();
   await expect(p.getByRole("dialog", { name: "Paneer Tikka" })).toBeVisible();
   await p.getByRole("button", { name: "Close" }).click();
   await expect(p.getByRole("button", { name: /^Add dish to/ })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: /^Edit category/ })).toHaveCount(0);
   await ctx.close();
 
   await json(await owner.patch(`/api/dashboard/items/${tikka._id}`, { data: { price: tikka.price } }));

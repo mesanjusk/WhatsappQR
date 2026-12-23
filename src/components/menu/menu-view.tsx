@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Clock, EyeOff, Plus, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
+import { BookOpen, Clock, EyeOff, Pencil, Plus, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
@@ -13,7 +13,7 @@ import { lineKey, MAX_QTY, resolveCart, cartCount, cartSubtotal, type CartLine }
 import { CartSheet } from "./cart-sheet";
 import { QtyControl, Sheet, track } from "./menu-parts";
 import { menuFontVars } from "./menu-fonts";
-import { OwnerEditSheet, useOwnerAccess, type OwnerEditTarget } from "./owner-edit";
+import { OwnerCategorySheet, OwnerEditSheet, useOwnerAccess, type OwnerCatTarget, type OwnerEditTarget } from "./owner-edit";
 import { useRouter } from "next/navigation";
 
 /** Premium look palette (photo layouts). */
@@ -174,7 +174,21 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const { access: ownerAccess, reload: reloadOwner } = useOwnerAccess(r.slug, preview);
   const [guestView, setGuestView] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<OwnerEditTarget | null>(null);
+  const [catTarget, setCatTarget] = React.useState<OwnerCatTarget | null>(null);
   const ownerMode = !!ownerAccess && !guestView;
+  const canEditCats = ownerMode && !!ownerAccess?.canEditCategories;
+  const hiddenGroups = canEditCats && ownerAccess
+    ? [
+        ...ownerAccess.cats.filter((c) => !c.isActive).map((c) => ({ kind: "category" as const, id: c._id, name: c.name })),
+        ...ownerAccess.subs.filter((x) => !x.isActive).map((x) => ({ kind: "subcategory" as const, id: x._id, name: x.name })),
+      ]
+    : [];
+  const editCatBtn = (kind: OwnerCatTarget["kind"], id: string, where: string, className = "") =>
+    canEditCats && (
+      <button type="button" onClick={() => setCatTarget({ kind, id })} aria-label={`Edit ${kind} ${where}`} className={cn("inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold", className)} style={{ borderColor: "var(--m-accent)", background: "var(--m-card)" }}>
+        <Pencil className="size-3" />Edit
+      </button>
+    );
   // Category pictures shrink to names once the guest scrolls into the dishes (like food apps).
   const [compact, setCompact] = React.useState(false);
   React.useEffect(() => {
@@ -568,9 +582,12 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const desc = tr(c.description, c.translations, lang, "description");
           const addHere = (categoryId: string, subcategoryId: string | null, where: string) =>
             ownerMode && (
-              <button type="button" onClick={() => setEditTarget({ categoryId, subcategoryId })} aria-label={`Add dish to ${where}`} className="mb-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-3 text-sm font-semibold opacity-80" style={{ borderColor: "var(--m-accent)" }}>
-                <Plus className="size-4" />Add dish to {where}
-              </button>
+              <div className="mb-2 flex items-stretch gap-2">
+                <button type="button" onClick={() => setEditTarget({ categoryId, subcategoryId })} aria-label={`Add dish to ${where}`} className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-3 text-sm font-semibold opacity-80" style={{ borderColor: "var(--m-accent)" }}>
+                  <Plus className="size-4" />Add dish to {where}
+                </button>
+                {!photoLayout && editCatBtn(subcategoryId ? "subcategory" : "category", subcategoryId ?? categoryId, where, "rounded-2xl px-3")}
+              </div>
             );
           const list = (items: PublicItem[]) => (
             <div className={cn(photoLayout && "grid grid-cols-2 gap-3 py-3 sm:grid-cols-3", photoLayout && narrow && "sm:grid-cols-2")}>
@@ -583,11 +600,12 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               <section key={c.id} id={`cat-${c.id}`} className="scroll-mt-36" aria-labelledby={`h-${c.id}`}>
                 <div aria-hidden className="pt-3" />
                 {showImages && c.image?.url && !closed && <img src={imgUrl(c.image.url, 800)} alt="" loading="lazy" className="mt-4 h-28 w-full rounded-2xl object-cover" />}
+                <div className="flex items-end gap-2">
                 <button
                   type="button"
                   aria-expanded={!closed}
                   onClick={() => setClosedCats((p) => ({ ...p, [c.id]: !p[c.id] }))}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 pb-1 pt-4 text-left"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 pb-1 pt-4 text-left"
                 >
                   <span className="min-w-0">
                     <span aria-hidden className="mb-1 block h-[2px] w-6 rounded-full" style={{ background: "var(--m-accent)" }} />
@@ -598,6 +616,8 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                   </span>
                   <ChevronDown className={cn("size-5 shrink-0 transition-transform", closed && "-rotate-90")} />
                 </button>
+                {editCatBtn("category", c.id, tr(c.name, c.translations, lang), "mb-1.5")}
+                </div>
                 {!closed && (
                   <>
                     {direct.length > 0 && list(direct)}
@@ -605,6 +625,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                       <div key={s.id}>
                         <h3 className="mt-2 border-l-2 pl-2 text-[13px] font-semibold uppercase tracking-[0.12em] opacity-80" style={{ borderColor: "var(--m-accent)" }}>
                           {tr(s.name, s.translations, lang)} <span className="font-normal opacity-60">· {items.length}</span>
+                          {editCatBtn("subcategory", s.id, tr(s.name, s.translations, lang), "ml-2 normal-case tracking-normal")}
                         </h3>
                         {list(items)}
                         {addHere(c.id, s.id, tr(s.name, s.translations, lang))}
@@ -658,6 +679,25 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
             </section>
           );
         })}
+
+        {ownerMode && hiddenGroups.length > 0 && (
+          <section className="mt-10 rounded-2xl border-2 border-dashed p-3" style={{ borderColor: "var(--m-border)" }} aria-labelledby="h-hidden-cats" data-testid="hidden-categories">
+            <h2 id="h-hidden-cats" className="flex items-center gap-2 text-lg font-bold" style={{ fontFamily: "var(--m-heading-font)" }}>
+              <EyeOff className="size-4 opacity-60" />Hidden categories <span className="font-sans text-sm font-medium opacity-45">({hiddenGroups.length})</span>
+            </h2>
+            <p className="mb-2 text-xs opacity-65">Only you see these. Tap one to edit it or show it on the menu again.</p>
+            <ul className="space-y-2">
+              {hiddenGroups.map((g) => (
+                <li key={g.id}>
+                  <button type="button" onClick={() => setCatTarget({ kind: g.kind, id: g.id })} className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left opacity-80" style={{ background: "var(--m-card)" }}>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{g.name}{g.kind === "subcategory" && <span className="ml-1 text-xs font-normal opacity-60">(subcategory)</span>}</span>
+                    <span className="shrink-0 text-xs font-bold opacity-70">Edit</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {ownerMode && ownerAccess.hidden.length > 0 && (
           <section className="mt-10 rounded-2xl border-2 border-dashed p-3" style={{ borderColor: "var(--m-border)" }} aria-labelledby="h-hidden" data-testid="hidden-dishes">
@@ -726,6 +766,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </ul>
         </Sheet>
       )}
+      {catTarget && ownerAccess && <OwnerCategorySheet target={catTarget} access={ownerAccess} onClose={() => setCatTarget(null)} onSaved={() => { router.refresh(); void reloadOwner(); }} />}
       {editTarget && ownerAccess && <OwnerEditSheet target={editTarget} access={ownerAccess} onClose={() => setEditTarget(null)} onSaved={() => { router.refresh(); void reloadOwner(); }} />}
       {openItem && <ItemSheet item={openItem} lang={lang} premium={premium} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (

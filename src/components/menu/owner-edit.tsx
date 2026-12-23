@@ -6,14 +6,19 @@ import { Toaster } from "sonner";
 import { Eye, EyeOff, Loader2, Trash2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { Button } from "@/components/ui/button";
+import { Field, Input, SwitchRow, Textarea } from "@/components/ui/form";
+import { ImageUpload } from "@/components/ui/image-upload";
+import { TranslationsFields } from "@/components/dashboard/translations-fields";
+import type { ImageRef, Translations } from "@/lib/types";
 import { draftFromItem, ItemEditor, newItem, toPayload, type ItemDraft } from "@/components/dashboard/item-editor";
 import { Sheet } from "./menu-parts";
 
 export interface OwnerAccess {
   canEdit: true;
   multilingual: boolean;
-  cats: { _id: string; name: string }[];
-  subs: { _id: string; name: string; categoryId: string }[];
+  canEditCategories: boolean;
+  cats: { _id: string; name: string; description: string; translations: Translations; image: ImageRef | null; isActive: boolean }[];
+  subs: { _id: string; name: string; categoryId: string; translations: Translations; isActive: boolean }[];
   hidden: { id: string; name: string; price: number; image: string | null }[];
 }
 
@@ -157,6 +162,77 @@ export function OwnerEditSheet({ target, access, onClose, onSaved }: { target: O
           <p className="py-10 text-center text-sm">Add a category first in <Link href="/dashboard/categories" className="font-semibold underline">Dashboard → Categories</Link>.</p>
         ) : error ? null : (
           <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin opacity-60" /></div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Category or subcategory being edited from the menu. */
+export type OwnerCatTarget = { kind: "category" | "subcategory"; id: string };
+
+/** Full-screen category / subcategory editor on the public menu (owner / staff with category permission). */
+export function OwnerCategorySheet({ target, access, onClose, onSaved }: { target: OwnerCatTarget; access: OwnerAccess; onClose: () => void; onSaved: () => void }) {
+  const isCat = target.kind === "category";
+  const cat = isCat ? access.cats.find((c) => c._id === target.id) : undefined;
+  const sub = isCat ? undefined : access.subs.find((s) => s._id === target.id);
+  const [d, setD] = React.useState(() => ({
+    name: cat?.name ?? sub?.name ?? "",
+    description: cat?.description ?? "",
+    translations: cat?.translations ?? sub?.translations ?? {},
+    image: cat?.image ?? null,
+    isActive: cat?.isActive ?? sub?.isActive ?? true,
+  }));
+  const [error, setError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const title = isCat ? "Edit category" : "Edit subcategory";
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const body = isCat
+        ? { name: d.name, description: d.description, translations: d.translations, image: d.image, isActive: d.isActive }
+        : { name: d.name, translations: d.translations, isActive: d.isActive };
+      await api(`/api/dashboard/${isCat ? "categories" : "subcategories"}/${target.id}`, { method: "PATCH", body });
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Sheet
+      full
+      onClose={onClose}
+      label={title}
+      footer={
+        <div className="space-y-2">
+          {error && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-600">{error}</p>}
+          <div className="flex gap-2">
+            <Button variant="outline" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
+            <Button size="lg" className="flex-[2] text-white" style={{ background: "var(--m-primary)" }} loading={saving} disabled={!cat && !sub} onClick={save}>Save</Button>
+          </div>
+        </div>
+      }
+    >
+      <div className="pl-14">
+        <h2 className="text-[26px] font-bold leading-tight" style={{ fontFamily: "var(--m-heading-font)" }}>{title}</h2>
+        <p className="text-sm opacity-70">Changes show on your menu as soon as you save. <Link href="/dashboard/categories" className="font-semibold underline">More in dashboard</Link></p>
+      </div>
+      <div className="mt-5 space-y-4 rounded-2xl border bg-card p-3 text-foreground sm:p-4" data-testid="owner-category-editor">
+        {!cat && !sub ? (
+          <p className="py-6 text-center text-sm">This {isCat ? "category" : "subcategory"} was not found. Reload the page.</p>
+        ) : (
+          <>
+            <Field label={isCat ? "Category name *" : "Subcategory name *"}><Input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} /></Field>
+            {isCat && <Field label="Description (optional)"><Textarea value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></Field>}
+            {isCat && <ImageUpload kind="category" label="Category image (optional)" library suggest={d.name} value={d.image} onChange={(image) => setD({ ...d, image })} />}
+            {access.multilingual && <TranslationsFields value={d.translations} onChange={(translations) => setD({ ...d, translations })} withDescription={isCat} />}
+            <SwitchRow label="Visible on menu" description={`Hidden ${isCat ? "categories" : "subcategories"} and their dishes are not shown to customers`} checked={d.isActive} onChange={(isActive) => setD({ ...d, isActive })} />
+          </>
         )}
       </div>
     </Sheet>
