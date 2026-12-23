@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BookOpen, Clock, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
+import { BookOpen, Clock, Plus, Flame, Info, Languages, Leaf, MapPin, MessageCircle, MoreVertical, Phone, Search, Sparkles, Star, ChevronDown, ChefHat, ShoppingBag, ChevronRight } from "lucide-react";
 import type { PublicItem, PublicMenu } from "@/lib/public-menu";
 import type { FoodType, LangCode, MenuLayout } from "@/lib/types";
 import { LANGS, tr, ui } from "@/lib/i18n";
@@ -13,7 +13,7 @@ import { lineKey, MAX_QTY, resolveCart, cartCount, cartSubtotal, type CartLine }
 import { CartSheet } from "./cart-sheet";
 import { QtyControl, Sheet, track } from "./menu-parts";
 import { menuFontVars } from "./menu-fonts";
-import { OwnerEditSheet, useOwnerAccess } from "./owner-edit";
+import { OwnerEditSheet, useOwnerAccess, type OwnerEditTarget } from "./owner-edit";
 import { useRouter } from "next/navigation";
 
 /** Premium look palette (photo layouts). */
@@ -173,7 +173,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   const router = useRouter();
   const { access: ownerAccess } = useOwnerAccess(r.slug, preview);
   const [guestView, setGuestView] = React.useState(false);
-  const [editId, setEditId] = React.useState<string | null>(null);
+  const [editTarget, setEditTarget] = React.useState<OwnerEditTarget | null>(null);
   const ownerMode = !!ownerAccess && !guestView;
   // Category pictures shrink to names once the guest scrolls into the dishes (like food apps).
   const [compact, setCompact] = React.useState(false);
@@ -307,7 +307,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
   };
   const open = (i: PublicItem) => {
     if (ownerMode) {
-      setEditId(i.id);
+      setEditTarget({ id: i.id });
       return;
     }
     setOpenItem(i);
@@ -493,9 +493,16 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
               <b>{ownerMode ? "Owner mode" : "Guest view"}</b>
               <span className="block text-xs opacity-75">{ownerMode ? "Tap any dish to edit its price, photo, category or options." : "You see the menu as your guests do."}</span>
             </span>
-            <button type="button" onClick={() => setGuestView((v) => !v)} className="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: "var(--m-primary)", color: "#fff" }}>
-              {ownerMode ? "View as guest" : "Edit dishes"}
-            </button>
+            <span className="flex shrink-0 flex-col gap-1.5">
+              {ownerMode && (
+                <button type="button" onClick={() => setEditTarget({ categoryId: activeCat ?? ownerAccess.cats[0]?._id ?? "", subcategoryId: null })} className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: "var(--m-accent)", color: "var(--m-on-accent)" }}>
+                  <Plus className="size-3.5" />Add dish
+                </button>
+              )}
+              <button type="button" onClick={() => setGuestView((v) => !v)} className="cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: "var(--m-primary)", color: "#fff" }}>
+                {ownerMode ? "View as guest" : "Edit dishes"}
+              </button>
+            </span>
           </div>
         )}
         {(diets.length > 1 || hasBest) && (
@@ -559,6 +566,12 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           const direct = catItems.filter((i) => !i.subcategoryId);
           const groups = c.subcategories.map((s) => ({ s, items: catItems.filter((i) => i.subcategoryId === s.id) })).filter((g) => g.items.length);
           const desc = tr(c.description, c.translations, lang, "description");
+          const addHere = (categoryId: string, subcategoryId: string | null, where: string) =>
+            ownerMode && (
+              <button type="button" onClick={() => setEditTarget({ categoryId, subcategoryId })} aria-label={`Add dish to ${where}`} className="mb-2 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed py-3 text-sm font-semibold opacity-80" style={{ borderColor: "var(--m-accent)" }}>
+                <Plus className="size-4" />Add dish to {where}
+              </button>
+            );
           const list = (items: PublicItem[]) => (
             <div className={cn(photoLayout && "grid grid-cols-2 gap-3 py-3 sm:grid-cols-3", photoLayout && narrow && "sm:grid-cols-2")}>
               {items.map((i) => <ItemRow key={i.id} item={i} lang={lang} layout={layout} showImages={showImages} showDescriptions={theme.showDescriptions} onOpen={open} order={orderFor(i)} />)}
@@ -594,8 +607,10 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                           {tr(s.name, s.translations, lang)} <span className="font-normal opacity-60">· {items.length}</span>
                         </h3>
                         {list(items)}
+                        {addHere(c.id, s.id, tr(s.name, s.translations, lang))}
                       </div>
                     ))}
+                    {addHere(c.id, null, tr(c.name, c.translations, lang))}
                   </>
                 )}
               </section>
@@ -635,9 +650,11 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
                       <ChevronDown className={cn("size-4 transition-transform", isCollapsed && "-rotate-90")} />
                     </button>
                     {!isCollapsed && list(items)}
+                    {!isCollapsed && addHere(c.id, s.id, tr(s.name, s.translations, lang))}
                   </div>
                 );
               })}
+              {addHere(c.id, null, tr(c.name, c.translations, lang))}
             </section>
           );
         })}
@@ -686,7 +703,7 @@ export function MenuView({ menu, tableLabel, tableCode, source, preview = false,
           </ul>
         </Sheet>
       )}
-      {editId && ownerAccess && <OwnerEditSheet itemId={editId} access={ownerAccess} onClose={() => setEditId(null)} onSaved={() => router.refresh()} />}
+      {editTarget && ownerAccess && <OwnerEditSheet target={editTarget} access={ownerAccess} onClose={() => setEditTarget(null)} onSaved={() => router.refresh()} />}
       {openItem && <ItemSheet item={openItem} lang={lang} premium={premium} showImages={showImages} onClose={() => setOpenItem(null)} ordering={!!ordering} qtyOf={qtyOf} setQty={setQty} />}
       {ordering && count > 0 && !showCart && (
         <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">

@@ -133,6 +133,9 @@ subcategory, tags, availability). Saving updates the menu straight away. **View 
 menu. Everyone else (guests, other restaurants) sees the normal menu. `GET /api/dashboard/menu-access?slug=` decides this
 on the server from the session; edits use the usual `PATCH /api/dashboard/items/{id}` with its permission checks.
 
+In owner mode an **Add dish** button (in the bar) and an **Add dish to …** button at the end of every category and
+subcategory open the same editor for a new dish, with the category and subcategory already chosen (`POST /api/dashboard/items`).
+
 ## Photo library (shared dish photos)
 
 S K Digital admins manage one photo library for all restaurants at **Admin → Photo library**:
